@@ -11,6 +11,7 @@ import email.policy
 import hashlib
 import html
 import imaplib
+import io
 import json
 import os
 import re
@@ -20,9 +21,14 @@ from datetime import datetime, timezone
 from email.utils import parseaddr, parsedate_to_datetime
 from pathlib import Path
 
+from PIL import Image, ImageOps
+from pillow_heif import register_heif_opener
+
+register_heif_opener()  # iPhones send HEIC
+
 ROOT = Path(__file__).resolve().parent.parent
 STATE = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "mail_to_posts.json"
-IMAGE_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp"}
+MAX_SIDE = 2000  # pixels; plenty for a blog, a fraction of a phone photo's size
 URL = re.compile(r"<?(https?://[^\s<>]+)>?")
 SIGNATURE = re.compile(r"^(?:-- ?|Sent from my .*)$", re.M)
 
@@ -53,12 +59,10 @@ def to_post(msg):
 
     photos = {}
     for part in msg.walk():
-        if part.get_content_maintype() != "image":
+        # anything that isn't text must be a photo, so an attachment is never dropped without anyone knowing
+        if part.get_content_maintype() in ("multipart", "text"):
             continue
-        ext = IMAGE_TYPES.get(part.get_content_type())
-        if not ext:
-            raise ValueError(f"browsers can't show {part.get_content_type()} photos; send it as a JPEG")
-        photos[f"photos/{stem}-{len(photos) + 1}.{ext}"] = part.get_content()
+        photos[f"photos/{stem}-{len(photos) + 1}.jpg"] = to_jpeg(part.get_content())
 
     if not (text or link or photos):
         raise ValueError("it has no text, link or photo")
@@ -79,6 +83,22 @@ def to_post(msg):
         "{% raw %}\n" + "\n\n".join(parts) + "\n{% endraw %}\n"
     )
     return f"_posts/{stem}.md", post, photos
+
+
+def to_jpeg(data):
+    """Re-encode a photo as a JPEG a browser can show, upright, at most MAX_SIDE, without its metadata.
+
+    Dropping the metadata matters: a phone records where each photo was taken.
+    """
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            image = ImageOps.exif_transpose(image).convert("RGB")
+    except Exception as e:
+        raise ValueError(f"an attachment isn't a photo that can be read ({e})") from e
+    image.thumbnail((MAX_SIDE, MAX_SIDE))
+    out = io.BytesIO()
+    image.save(out, "JPEG", quality=85)
+    return out.getvalue()
 
 
 def dmarc_pass(msg):
