@@ -43,7 +43,7 @@ class ToPost(unittest.TestCase):
         path, post, photos = to_post(mail("Worth a read.\n\n<https://example.com/a?b=1&c=2>\n\nSent from my iPhone", "Some Article"))
         self.assertEqual(path, "_posts/2026-12-12-091405-" + path[-11:-3] + ".md")
         self.assertIn('title: "Some Article"', post)
-        self.assertIn('<a href="https://example.com/a?b=1&amp;c=2">Some Article</a>', post)
+        self.assertIn('<h2><a href="https://example.com/a?b=1&amp;c=2">Some Article</a></h2>', post)
         self.assertIn("Worth a read.", post)
         self.assertNotIn("iPhone", post)
         self.assertNotIn("<https", post)
