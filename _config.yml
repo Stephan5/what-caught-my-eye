@@ -1,0 +1,11 @@
+title: My Blog
+description: Things worth sharing.
+url: https://example.com # the blog's domain, once it points here
+timezone: Europe/London
+permalink: /:year/:month/:day/:title/
+plugins:
+  - jekyll-feed
+defaults:
+  - scope: { type: posts }
+    values: { layout: post }
+exclude: [README.md, scripts, tests]

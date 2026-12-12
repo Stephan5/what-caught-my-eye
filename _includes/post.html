@@ -1,0 +1,4 @@
+<article>
+{{ include.content }}
+<time datetime="{{ include.post.date | date_to_xmlschema }}"><a href="{{ include.post.url | relative_url }}">{{ include.post.date | date: "%-d %B %Y, %H:%M" }}</a></time>
+</article>
