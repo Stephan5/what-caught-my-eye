@@ -29,8 +29,10 @@
   .site-header { border-bottom: 1px solid var(--rule); padding: 32px 0 24px; margin-bottom: 16px; }
   .bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; }
   .brand { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; font: 600 26px/32px var(--sans); }
-  .brand svg { width: 32px; height: 32px; color: var(--accent); flex: none; transition: transform 160ms var(--ease); }
-  .brand:hover svg { transform: scaleY(.15); } /* a blink */
+  .brand svg { width: 32px; height: 32px; color: var(--accent); flex: none; }
+  .brand:hover svg, .brand:focus-visible svg { animation: blink 240ms ease-in-out; }
+  @keyframes blink { 40%, 55% { transform: scaleY(.1); } }
+  .pupil { transition: transform 160ms var(--ease); } /* moved by the script at the end of the page */
   .site-desc { margin: 8px 0 0 44px; font: 16px/24px var(--sans); color: var(--muted); } /* 44 = mark + gap, so it lines up under the name */
   .site-nav { display: flex; gap: 4px; font: 500 15px/20px var(--sans); margin: 2px -8px 0; }
   .site-nav a { color: var(--muted); text-decoration: none; padding: 4px 8px; border-radius: 6px; transition: color 160ms var(--ease), background-color 160ms var(--ease); }
@@ -50,7 +52,7 @@
     box-shadow: 0 1px 2px var(--shadow), 0 8px 24px -8px var(--shadow); transform: rotate(-1deg); transition: transform 300ms var(--ease); }
   .post:nth-of-type(even) .body img { transform: rotate(.8deg); }
   .post .body img:hover { transform: none; }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
 
   main > h1, .page-title { margin-top: 32px; font-size: 40px; line-height: 48px; }
   .lede { color: var(--muted); font-size: 16px; line-height: 24px; }
@@ -78,8 +80,8 @@
 <header class="site-header" id="top">
 <div class="bar">
 <div>
-<a class="brand" href="{{ '/' | relative_url }}"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 16s5-9 14-9 14 9 14 9-5 9-14 9S2 16 2 16z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><circle cx="16" cy="16" r="4.5" fill="currentColor"/></svg>{{ site.title }}</a>
-<p class="site-desc">{{ site.description }}</p>
+<a class="brand" href="{{ '/' | relative_url }}"><svg viewBox="0 0 32 32" aria-hidden="true"><clipPath id="eye-shape"><path d="M2 16s5-9 14-9 14 9 14 9-5 9-14 9S2 16 2 16z"/></clipPath><path d="M2 16s5-9 14-9 14 9 14 9-5 9-14 9S2 16 2 16z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><g clip-path="url(#eye-shape)"><circle class="pupil" cx="16" cy="16" r="4.5" fill="currentColor"/></g></svg>{{ site.title }}</a>
+<p class="site-desc">{{ site.author }}</p>
 </div>
 <nav class="site-nav" aria-label="Main">
 <a href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %}>Latest</a>
@@ -97,5 +99,22 @@
 <a href="#top">Back to top ↑</a>
 </footer>
 </div>
+<script>
+// the logo's pupil looks towards the pointer
+(() => {
+  const pupil = document.querySelector('.brand .pupil');
+  if (!pupil || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let frame;
+  addEventListener('pointermove', e => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      const r = pupil.ownerSVGElement.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+      const d = Math.hypot(dx, dy) || 1, reach = Math.min(1, d / 240); // looks further the further away you point
+      pupil.style.transform = `translate(${(dx / d * 5 * reach).toFixed(2)}px, ${(dy / d * 2.5 * reach).toFixed(2)}px)`;
+    });
+  }, { passive: true });
+})();
+</script>
 </body>
 </html>
