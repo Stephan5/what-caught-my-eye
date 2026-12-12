@@ -4,46 +4,92 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="author" content="{{ site.author }}">
-<meta name="description" content="{{ site.description }}">
+<meta name="description" content="{{ page.excerpt | default: site.description | strip_html | normalize_whitespace | truncate: 160 }}">
 <title>{% if page.title %}{{ page.title }} · {% endif %}{{ site.title }}</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 16s5-9 14-9 14 9 14 9-5 9-14 9S2 16 2 16z' fill='none' stroke='%23b5452b' stroke-width='3' stroke-linejoin='round'/><circle cx='16' cy='16' r='5' fill='%23b5452b'/></svg>">
 {% feed_meta %}
 <style>
-  :root { --bg: #fbfaf7; --fg: #1d1d1b; --muted: #6b6860; --rule: #e6e2d9; --accent: #b5452b; --card: #fff; }
+  :root { --bg: #fbfaf7; --fg: #1d1d1b; --muted: #6b6860; --rule: #e6e2d9; --accent: #b5452b; --print: #fff; --shadow: rgba(40,30,20,.18);
+    --sans: system-ui, -apple-system, "Segoe UI", sans-serif; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #161513; --fg: #ece9e2; --muted: #9a958a; --rule: #2c2a26; --accent: #e9805f; --card: #1e1d1a; }
+    :root { --bg: #161513; --fg: #ece9e2; --muted: #9a958a; --rule: #2c2a26; --accent: #e9805f; --print: #2a2824; --shadow: rgba(0,0,0,.5); }
   }
   * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 18px/1.65 Charter, "Bitstream Charter", "Iowan Old Style", Georgia, serif; -webkit-font-smoothing: antialiased; }
   .wrap { max-width: 40rem; margin: 0 auto; padding: 0 1.25rem; }
-  .site-header { border-bottom: 1px solid var(--rule); padding: 2.5rem 0 1.75rem; margin-bottom: 1rem; }
-  .site-header a { color: inherit; text-decoration: none; }
-  .site-title { font: 700 2rem/1.15 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: -0.02em; margin: 0; }
-  .site-desc, .meta, .site-footer { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--muted); }
-  .site-desc { margin: .4rem 0 0; font-size: 1rem; }
-  .post { padding: 2rem 0; border-bottom: 1px solid var(--rule); }
-  .post h2 { font: 700 1.6rem/1.25 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: -0.015em; margin: 0; }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+  .skip { position: absolute; left: -999px; top: 0; background: var(--fg); color: var(--bg); padding: .5rem 1rem; font-family: var(--sans); }
+  .skip:focus { left: 1rem; }
+
+  .site-header { border-bottom: 1px solid var(--rule); padding: 2rem 0 1.5rem; margin-bottom: 1rem; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: .6rem; color: inherit; text-decoration: none; font: 700 1.6rem/1.15 var(--sans); letter-spacing: -0.02em; }
+  .brand svg { width: 2rem; height: 2rem; color: var(--accent); flex: none; transition: transform .3s; }
+  .brand:hover svg { transform: scaleY(.15); } /* a blink */
+  .site-nav { display: flex; gap: .25rem; font: 500 .95rem var(--sans); margin: 0 -.6rem; }
+  .site-nav a { color: var(--muted); text-decoration: none; padding: .35rem .6rem; border-radius: 6px; }
+  .site-nav a:hover { color: var(--fg); background: var(--rule); }
+  .site-nav a[aria-current] { color: var(--fg); text-decoration: underline 2px var(--accent); text-underline-offset: 6px; }
+  .site-desc { margin: .5rem 0 0; font: 1rem var(--sans); color: var(--muted); }
+
+  .post { padding: 2rem 0 2.25rem; border-bottom: 1px solid var(--rule); }
+  .post h1, .post h2, .page-title, main > h1 { font: 700 1.6rem/1.25 var(--sans); letter-spacing: -0.015em; margin: 0; }
+  .post h1 { font-size: 2rem; }
   .post h2 a { color: inherit; text-decoration: none; }
   .post h2 a:hover { color: var(--accent); }
-  .meta { font-size: .875rem; margin: .4rem 0 1.1rem; }
+  .meta, .lede, .pager, .all, .site-footer, .year { font-family: var(--sans); }
+  .meta { font-size: .875rem; color: var(--muted); margin: .4rem 0 1.1rem; }
   .body > :first-child { margin-top: 0; }
-  .body img { display: block; max-width: 100%; max-height: 26rem; width: auto; height: auto; margin: 1.25rem 0; border-radius: 10px; background: var(--card); }
-  a { color: var(--accent); text-underline-offset: 2px; }
-  .site-footer { font-size: .875rem; padding: 2.5rem 0 3rem; display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  /* photos as prints, slightly askew; they straighten up when you look at them */
+  .body img { display: block; max-width: 100%; max-height: 26rem; width: auto; height: auto; margin: 1.5rem 0 1.75rem; padding: .5rem; background: var(--print); border-radius: 3px;
+    box-shadow: 0 1px 2px var(--shadow), 0 10px 24px -10px var(--shadow); transform: rotate(-1deg); transition: transform .3s; }
+  .post:nth-of-type(even) .body img { transform: rotate(.8deg); }
+  .post .body img:hover { transform: none; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+
+  main > h1, .page-title { margin-top: 2rem; font-size: 2rem; }
+  .lede { color: var(--muted); font-size: 1rem; }
+  .year h2 { font-size: 1rem; color: var(--muted); margin: 2rem 0 .5rem; }
+  .year ul { list-style: none; padding: 0; margin: 0; }
+  .year li { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--rule); }
+  .year li a { color: inherit; text-decoration: none; font-weight: 500; }
+  .year li a:hover { color: var(--accent); }
+  .year time { color: var(--muted); font-size: .9rem; white-space: nowrap; }
+
+  .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 2rem 0 0; }
+  .pager a { display: block; padding: .9rem 1rem; border: 1px solid var(--rule); border-radius: 8px; color: var(--fg); text-decoration: none; font-weight: 500; }
+  .pager a:hover { border-color: var(--accent); }
+  .pager span { display: block; font-size: .8rem; font-weight: 400; color: var(--muted); }
+  .pager .newer { grid-column: 2; text-align: right; }
+  .all { font-size: .95rem; margin: 1.5rem 0 0; }
+
+  .site-footer { font-size: .875rem; color: var(--muted); padding: 2.5rem 0 3rem; margin-top: 1rem; display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
   .site-footer a { color: var(--muted); }
 </style>
 </head>
 <body>
+<a class="skip" href="#content">Skip to content</a>
 <div class="wrap">
-<header class="site-header">
-<p class="site-title"><a href="{{ '/' | relative_url }}">{{ site.title }}</a></p>
+<header class="site-header" id="top">
+<div class="bar">
+<a class="brand" href="{{ '/' | relative_url }}"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 16s5-9 14-9 14 9 14 9-5 9-14 9S2 16 2 16z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><circle cx="16" cy="16" r="4.5" fill="currentColor"/></svg>{{ site.title }}</a>
+<nav class="site-nav" aria-label="Main">
+<a href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %}>Latest</a>
+<a href="{{ '/archive/' | relative_url }}"{% if page.url == '/archive/' %} aria-current="page"{% endif %}>Archive</a>
+<a href="{{ '/about/' | relative_url }}"{% if page.url == '/about/' %} aria-current="page"{% endif %}>About</a>
+<a href="{{ '/feed.xml' | relative_url }}">RSS</a>
+</nav>
+</div>
 <p class="site-desc">{{ site.description }}</p>
 </header>
-<main>
+<main id="content">
 {{ content }}
 </main>
 <footer class="site-footer">
-<span>Written by {{ site.author }}</span>
-<a href="{{ '/feed.xml' | relative_url }}">RSS feed</a>
+<span>Spotted by {{ site.author }} · © {{ site.time | date: "%Y" }}</span>
+<a href="#top">Back to top ↑</a>
 </footer>
 </div>
 </body>

@@ -1,5 +1,6 @@
 ---
 layout: default
 ---
-{% comment %}shortcut: every post on one page; add jekyll-paginate once it gets slow to scroll.{% endcomment %}
-{% for post in site.posts %}{% include post.html post=post content=post.content %}{% endfor %}
+{% comment %}shortcut: newest 10 here, the rest in the archive; add jekyll-paginate if people want to page through.{% endcomment %}
+{% for post in site.posts limit: 10 %}{% include post.html post=post content=post.content %}{% else %}<p class="empty">Nothing yet. Keep your eyes peeled.</p>{% endfor %}
+{% if site.posts.size > 10 %}<p class="all"><a href="{{ '/archive/' | relative_url }}">Older posts are in the archive →</a></p>{% endif %}

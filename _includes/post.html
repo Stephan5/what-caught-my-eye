@@ -1,6 +1,6 @@
 <article class="post">
 <header>
-<h2><a href="{{ include.post.url | relative_url }}">{{ include.post.title }}</a></h2>
+{% if include.single %}<h1>{{ include.post.title }}</h1>{% else %}<h2><a href="{{ include.post.url | relative_url }}">{{ include.post.title }}</a></h2>{% endif %}
 <p class="meta"><time datetime="{{ include.post.date | date_to_xmlschema }}">{{ include.post.date | date: "%-d %B %Y" }}</time> · {{ site.author }}</p>
 </header>
 <div class="body">
