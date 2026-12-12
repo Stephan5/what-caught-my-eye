@@ -2,5 +2,5 @@
 <div class="body">
 {{ include.content }}
 </div>
-<p class="meta"><a href="{{ include.post.url | relative_url }}"><time datetime="{{ include.post.date | date_to_xmlschema }}">{{ include.post.date | date: "%-d %B %Y" }}</time></a> · {{ site.author }}</p>
+<p class="meta"><a href="{{ include.post.url | relative_url }}"><time datetime="{{ include.post.date | date_to_xmlschema }}">{{ include.post.date | date: "%-d %B %Y" }}</time></a></p>
 </article>
