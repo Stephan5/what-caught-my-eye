@@ -53,7 +53,7 @@ class ToPost(unittest.TestCase):
         path, post, photos = to_post(mail("The garden this morning", photos=[("image/jpeg", photo()), ("image/png", photo("PNG"))]))
         stem = path[len("_posts/"):-3]
         self.assertEqual(list(photos), [f"photos/{stem}-1.jpg", f"photos/{stem}-2.jpg"])
-        self.assertIn(f'<img src="/photos/{stem}-1.jpg" alt="">', post)
+        self.assertIn(f"<img src=\"{{{{ '/photos/{stem}-1.jpg' | relative_url }}}}\" alt=\"\">", post)
         self.assertIn('title: "The garden this morning"', post)
 
     def test_template_code_is_left_alone(self):

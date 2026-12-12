@@ -21,7 +21,7 @@ To fix or delete a post, edit or delete its file in `_posts/` on GitHub. The sit
    - Variables: `IMAP_HOST` = `imap.gmail.com`, `IMAP_USER` = the Gmail address, `ALLOWED_SENDERS` = the address(es) posts come from, separated by commas.
    - Secret: `IMAP_PASSWORD` = the app password, without spaces.
 3. **Settings → Pages → Source: GitHub Actions.**
-4. Edit `title`, `description` and `url` in `_config.yml`.
+4. Edit `title` and `description` in `_config.yml`. The site's address comes from the Pages settings, so it follows the custom domain once one is set.
 5. **Actions → Publish → Run workflow**, then send a test email and run it again (or wait 15 minutes).
 6. **The domain**, once it works on `<user>.github.io/<repo>`: put the domain in **Settings → Pages → Custom domain**, then follow GitHub's [DNS instructions](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site) and tick **Enforce HTTPS**. Also [verify the domain](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/verifying-your-custom-domain-for-github-pages) so nobody else can claim it. Don't touch the domain's MX records; its email is unaffected.
 
