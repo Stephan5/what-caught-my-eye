@@ -3,22 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="{{ site.author }}">
+<meta name="description" content="{{ site.description }}">
 <title>{% if page.title %}{{ page.title }} · {% endif %}{{ site.title }}</title>
 {% feed_meta %}
 <style>
-  body { font: 18px/1.55 Georgia, serif; max-width: 36rem; margin: 2rem auto; padding: 0 1rem; color: #222; background: #fdfcf9; }
-  header a { color: inherit; text-decoration: none; }
-  article { border-top: 1px solid #e4e0d8; padding: 1.25rem 0; }
-  img { display: block; max-width: 100%; height: auto; margin: .75rem 0; border-radius: 4px; }
-  a { color: #1a5c8a; }
-  time a, footer a { color: #777; font-size: .85rem; }
+  :root { --bg: #fbfaf7; --fg: #1d1d1b; --muted: #6b6860; --rule: #e6e2d9; --accent: #b5452b; --card: #fff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161513; --fg: #ece9e2; --muted: #9a958a; --rule: #2c2a26; --accent: #e9805f; --card: #1e1d1a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 18px/1.65 Charter, "Bitstream Charter", "Iowan Old Style", Georgia, serif; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 40rem; margin: 0 auto; padding: 0 1.25rem; }
+  .site-header { border-bottom: 1px solid var(--rule); padding: 2.5rem 0 1.75rem; margin-bottom: 1rem; }
+  .site-header a { color: inherit; text-decoration: none; }
+  .site-title { font: 700 2rem/1.15 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: -0.02em; margin: 0; }
+  .site-desc, .meta, .site-footer { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--muted); }
+  .site-desc { margin: .4rem 0 0; font-size: 1rem; }
+  .post { padding: 2rem 0; border-bottom: 1px solid var(--rule); }
+  .post h2 { font: 700 1.6rem/1.25 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: -0.015em; margin: 0; }
+  .post h2 a { color: inherit; text-decoration: none; }
+  .post h2 a:hover { color: var(--accent); }
+  .meta { font-size: .875rem; margin: .4rem 0 1.1rem; }
+  .body > :first-child { margin-top: 0; }
+  .body img { display: block; width: 100%; height: auto; margin: 1.25rem 0; border-radius: 10px; background: var(--card); }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  .site-footer { font-size: .875rem; padding: 2.5rem 0 3rem; display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .site-footer a { color: var(--muted); }
 </style>
 </head>
 <body>
-<header><h1><a href="{{ '/' | relative_url }}">{{ site.title }}</a></h1></header>
+<div class="wrap">
+<header class="site-header">
+<p class="site-title"><a href="{{ '/' | relative_url }}">{{ site.title }}</a></p>
+<p class="site-desc">{{ site.description }}</p>
+</header>
 <main>
 {{ content }}
 </main>
-<footer><a href="{{ '/feed.xml' | relative_url }}">RSS feed</a></footer>
+<footer class="site-footer">
+<span>Written by {{ site.author }}</span>
+<a href="{{ '/feed.xml' | relative_url }}">RSS feed</a>
+</footer>
+</div>
 </body>
 </html>
