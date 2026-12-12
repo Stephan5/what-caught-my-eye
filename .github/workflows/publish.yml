@@ -23,6 +23,7 @@ jobs:
       ALLOWED_SENDERS: ${{ vars.ALLOWED_SENDERS }}
     steps:
       - uses: actions/checkout@v4
+      - run: pip install -r requirements.txt
       - run: python3 scripts/mail_to_posts.py fetch
       - id: commit
         run: |

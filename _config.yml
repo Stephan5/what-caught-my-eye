@@ -8,4 +8,4 @@ plugins:
 defaults:
   - scope: { type: posts }
     values: { layout: post }
-exclude: [README.md, scripts, tests]
+exclude: [README.md, requirements.txt, scripts, tests]

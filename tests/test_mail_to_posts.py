@@ -1,10 +1,27 @@
+import io
 import sys
 import unittest
 from email.message import EmailMessage
 from pathlib import Path
 
+from PIL import Image
+from pillow_heif import register_heif_opener
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from mail_to_posts import dmarc_pass, to_post  # noqa: E402
+
+register_heif_opener()
+
+
+def photo(fmt="JPEG", size=(40, 30), orientation=1):
+    """An image as a phone would send it: with its camera, place and rotation in the metadata."""
+    exif = Image.Exif()
+    exif[0x010F] = "Apple"  # Make
+    exif[0x0112] = orientation
+    exif[0x8825] = {1: "N", 2: (51.0, 30.0, 0.0)}  # GPSInfo: latitude
+    out = io.BytesIO()
+    Image.new("RGB", size, "red").save(out, fmt, exif=exif.tobytes())
+    return out.getvalue()
 
 
 def mail(body="", subject="", photos=(), auth="mx.google.com; dkim=pass; dmarc=pass header.from=icloud.com"):
@@ -15,9 +32,9 @@ def mail(body="", subject="", photos=(), auth="mx.google.com; dkim=pass; dmarc=p
     msg["Date"] = "Sat, 12 Dec 2026 09:14:05 +0000"
     msg["Message-ID"] = "<abc@icloud.com>"
     msg.set_content(body)
-    for ctype in photos:
+    for ctype, data in photos:
         maintype, subtype = ctype.split("/")
-        msg.add_attachment(b"\xff\xd8fake", maintype=maintype, subtype=subtype, filename="IMG_0001", disposition="inline")
+        msg.add_attachment(data, maintype=maintype, subtype=subtype, filename="IMG_0001", disposition="inline")
     return msg
 
 
@@ -33,9 +50,9 @@ class ToPost(unittest.TestCase):
         self.assertEqual(photos, {})
 
     def test_photo_without_subject(self):
-        path, post, photos = to_post(mail("The garden this morning", photos=["image/jpeg", "image/png"]))
+        path, post, photos = to_post(mail("The garden this morning", photos=[("image/jpeg", photo()), ("image/png", photo("PNG"))]))
         stem = path[len("_posts/"):-3]
-        self.assertEqual(list(photos), [f"photos/{stem}-1.jpg", f"photos/{stem}-2.png"])
+        self.assertEqual(list(photos), [f"photos/{stem}-1.jpg", f"photos/{stem}-2.jpg"])
         self.assertIn(f'<img src="/photos/{stem}-1.jpg" alt="">', post)
         self.assertIn('title: "The garden this morning"', post)
 
@@ -44,9 +61,23 @@ class ToPost(unittest.TestCase):
         self.assertIn('title: "Quote \\"this\\""', post)
         self.assertIn("{% raw %}\nHe said", post)
 
-    def test_heic_is_refused(self):
-        with self.assertRaisesRegex(ValueError, "image/heic"):
-            to_post(mail("hi", photos=["image/heic"]))
+    def test_photos_become_upright_jpegs_without_location(self):
+        for ctype, data in [("image/jpeg", photo(orientation=6)), ("image/heic", photo("HEIF", orientation=6))]:
+            with self.subTest(ctype):
+                self.assertTrue(Image.open(io.BytesIO(data)).getexif())
+                _, _, photos = to_post(mail("hi", photos=[(ctype, data)]))
+                out = Image.open(io.BytesIO(next(iter(photos.values()))))
+                self.assertEqual(out.format, "JPEG")
+                self.assertEqual(out.size, (30, 40))  # turned the right way up
+                self.assertEqual(dict(out.getexif()), {})
+
+    def test_big_photos_are_shrunk(self):
+        _, _, photos = to_post(mail("hi", photos=[("image/jpeg", photo(size=(4032, 3024)))]))
+        self.assertEqual(Image.open(io.BytesIO(next(iter(photos.values())))).size, (2000, 1500))
+
+    def test_attachment_that_isnt_a_photo_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "isn't a photo"):
+            to_post(mail("hi", photos=[("application/pdf", b"%PDF-1.4 nope")]))
 
     def test_empty_is_refused(self):
         with self.assertRaisesRegex(ValueError, "no text"):

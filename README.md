@@ -8,9 +8,9 @@ Send an email to the blog's address. From an iPhone: **Share → Mail** from Pho
 
 - **Subject**: optional. For a link, it's the link's text (Safari fills in the page title).
 - **Body**: the comment. The first web address in it becomes the link. "Sent from my iPhone" and anything after it is dropped.
-- **Photos**: attach any number. When Mail asks what size, pick **Large**.
+- **Photos**: attach any number, at any size, HEIC included. Each is saved as a JPEG at most 2000px across, turned the right way up, with its metadata removed. That metadata includes where the photo was taken, so it never ends up on the site.
 
-Only emails from the addresses in `ALLOWED_SENDERS` that pass DMARC (that is, really came from that address) are posted. Anything else goes to the mailbox's **Rejected** folder. An email that can't be posted, such as one with a HEIC photo, goes to **Failed** and the run fails, so GitHub emails the repo's owner. Posted emails go to **Posted**.
+Only emails from the addresses in `ALLOWED_SENDERS` that pass DMARC (that is, really came from that address) are posted. Anything else goes to the mailbox's **Rejected** folder. An email that can't be posted, such as one with an attachment that isn't a photo, goes to **Failed** and the run fails, so GitHub emails the repo's owner. Posted emails go to **Posted**.
 
 To fix or delete a post, edit or delete its file in `_posts/` on GitHub. The site republishes on its own.
 
