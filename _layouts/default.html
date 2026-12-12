@@ -41,8 +41,13 @@
 
   .post { padding: 32px 0 36px; border-bottom: 1px solid var(--rule); }
   .body h2, .page-title, main > h1 { font: 500 30px/36px var(--serif); margin: 0 0 16px; }
-  .body h2 a { color: inherit; text-decoration: underline 2px var(--rule); text-underline-offset: 6px; }
-  .body h2 a:hover { color: var(--accent); text-decoration-color: currentColor; }
+  /* link posts: the heading is the link, in the accent, with an arrow and the site it goes to */
+  .body h2 a { color: var(--accent); text-decoration: underline 2px transparent; text-underline-offset: 6px; }
+  .body h2 a:hover { text-decoration-color: currentColor; }
+  .body a[href^="http"]:not(.source)::after { content: "\2197"; content: "\2197" / ""; display: inline-block; margin-left: 2px; font: 400 .75em var(--sans); vertical-align: .3em; text-decoration: none; }
+  .body h2 a[href^="http"]::after { margin-left: 6px; }
+  .source { display: block; width: fit-content; margin: -12px 0 16px; font: 14px/20px var(--sans); color: var(--muted); text-decoration: none; }
+  .source:hover { color: var(--accent); }
   .meta, .lede, .pager, .all, .site-footer, .year { font-family: var(--sans); }
   .meta { font-size: 14px; line-height: 20px; color: var(--muted); margin: 20px 0 0; }
   .meta a { color: inherit; }
@@ -100,6 +105,13 @@
 </footer>
 </div>
 <script>
+// under a link post's heading, the site it links to
+document.querySelectorAll('.body h2 a[href^="http"]').forEach(a => {
+  const source = document.createElement('a');
+  source.className = 'source'; source.href = a.href;
+  source.textContent = a.hostname.replace(/^www\./, '');
+  a.parentNode.after(source);
+});
 // the logo's pupil looks towards the pointer
 (() => {
   const pupil = document.querySelector('.brand .pupil');
