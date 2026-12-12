@@ -56,6 +56,36 @@ class ToPost(unittest.TestCase):
         self.assertIn(f"<img src=\"{{{{ '/photos/{stem}-1.jpg' | relative_url }}}}\" alt=\"\">", post)
         self.assertIn('title: "The garden this morning"', post)
 
+    def test_bare_domain_is_a_link(self):
+        for body, link, shown in [
+            ("Hello world!\nexample.co.uk", "https://example.co.uk", "example.co.uk"),
+            ("See example.com/a-page.", "https://example.com/a-page", "example.com/a-page"),
+        ]:
+            with self.subTest(body):
+                _, post, _ = to_post(mail(body))
+                self.assertIn(f'<a href="{link}">{shown}</a>', post)
+
+    def test_email_address_is_not_a_link(self):
+        _, post, _ = to_post(mail("Write to dad@example.com about it"))
+        self.assertNotIn("<a ", post)
+        self.assertIn("dad@example.com", post)
+
+    def test_line_breaks_are_kept(self):
+        _, post, _ = to_post(mail("Line one\nLine two\n\nNew paragraph"))
+        self.assertIn("Line one<br>\nLine two\n\nNew paragraph", post)
+        self.assertIn('title: "Line one"', post)
+
+    def test_flowed_lines_are_joined(self):
+        msg = mail("A long sentence that the \nmail app split.\nA real break.\n-- \nsig")
+        msg.get_body().set_param("format", "flowed")
+        _, post, _ = to_post(msg)
+        self.assertIn("A long sentence that the mail app split.<br>\nA real break.\n", post)
+        self.assertNotIn("sig", post)
+
+    def test_subject_is_a_heading_without_a_link(self):
+        _, post, _ = to_post(mail("Hello", "My First Post"))
+        self.assertIn("<h2>My First Post</h2>", post)
+
     def test_template_code_is_left_alone(self):
         _, post, _ = to_post(mail('He said "{{ hello }}"', 'Quote "this"'))
         self.assertIn('title: "Quote \\"this\\""', post)
