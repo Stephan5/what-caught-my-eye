@@ -76,7 +76,8 @@ def to_post(msg):
 
     parts = []
     if link:
-        parts.append(raw(f'<a href="{html.escape(link)}">{html.escape(subject or shown)}</a>'))
+        a = f'<a href="{html.escape(link)}">{html.escape(subject or shown)}</a>'
+        parts.append(raw(f"<h2>{a}</h2>" if subject else a))
     elif subject:
         parts.append(raw(f"<h2>{html.escape(subject)}</h2>"))
     # relative_url adds the site's folder, such as /what-caught-my-eye/ on github.io
