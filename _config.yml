@@ -1,5 +1,6 @@
 title: What Caught My Eye
 description: Things worth sharing.
+author: Ken Blakeslee
 timezone: Europe/London
 permalink: /:year/:month/:day/:title/
 plugins:
