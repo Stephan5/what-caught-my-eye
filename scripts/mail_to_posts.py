@@ -67,20 +67,23 @@ def to_post(msg):
     if not (text or link or photos):
         raise ValueError("it has no text, link or photo")
 
+    def raw(s):  # stops Jekyll treating {{ or {% in what he writes as template code
+        return "{% raw %}\n" + s + "\n{% endraw %}"
+
     parts = []
     if link:
-        parts.append(f'<a href="{html.escape(link)}">{html.escape(subject or link)}</a>')
-    parts += [f'<img src="/{p}" alt="">' for p in photos]
+        parts.append(raw(f'<a href="{html.escape(link)}">{html.escape(subject or link)}</a>'))
+    # relative_url adds the site's folder, such as /what-caught-my-eye/ on github.io
+    parts += ["<img src=\"{{ '/%s' | relative_url }}\" alt=\"\">" % p for p in photos]
     if text:
-        parts.append(text)
+        parts.append(raw(text))
     title = subject or text.split("\n", 1)[0][:60] or ("Photo" if photos else link)
     post = (
         "---\n"
         f"title: {json.dumps(title, ensure_ascii=False)}\n"  # a JSON string is valid YAML
         f"date: {date:%Y-%m-%d %H:%M:%S %z}\n"
         "---\n"
-        # raw stops Jekyll treating {{ or {% in what he writes as template code
-        "{% raw %}\n" + "\n\n".join(parts) + "\n{% endraw %}\n"
+        + "\n\n".join(parts) + "\n"
     )
     return f"_posts/{stem}.md", post, photos
 
