@@ -29,7 +29,8 @@ register_heif_opener()  # iPhones send HEIC
 ROOT = Path(__file__).resolve().parent.parent
 STATE = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "mail_to_posts.json"
 MAX_SIDE = 2000  # pixels; plenty for a blog, a fraction of a phone photo's size
-URL = re.compile(r"<?(https?://[^\s<>]+)>?")
+# A full address, or a bare domain such as example.co.uk/page; not the domain in an email address.
+URL = re.compile(r"<?(https?://[^\s<>]+|(?<![@\w.-])(?:[A-Za-z0-9-]+\.)+[a-z]{2,}(?![\w@-])(?:/[^\s<>]*)?)>?")
 SIGNATURE = re.compile(r"^(?:-- ?|Sent from my .*)$", re.M)
 
 
@@ -47,15 +48,18 @@ def to_post(msg):
     subject = " ".join((msg["Subject"] or "").split())
     # shortcut: only reads the plain-text part, which iPhone and Gmail always send; add an HTML fallback if a client doesn't.
     text = "\n".join(
-        p.get_content() for p in msg.walk()
+        plain(p) for p in msg.walk()
         if p.get_content_type() == "text/plain" and p.get_content_disposition() != "attachment"
-    ).replace("\r\n", "\n")
+    )
     text = SIGNATURE.split(text, 1)[0]
     link = None
     if m := URL.search(text):
-        link = m.group(1).rstrip(".,)")
+        shown = m.group(1).rstrip(".,)")
+        link = shown if "://" in shown else "https://" + shown
         text = text.replace(m.group(0), "", 1)
+    # keep his line breaks, which Markdown would otherwise run together
     text = text.strip()
+    body = "\n\n".join("<br>\n".join(p.strip().split("\n")) for p in re.split(r"\n\s*\n", text))
 
     photos = {}
     for part in msg.walk():
@@ -72,11 +76,14 @@ def to_post(msg):
 
     parts = []
     if link:
-        parts.append(raw(f'<a href="{html.escape(link)}">{html.escape(subject or link)}</a>'))
+        a = f'<a href="{html.escape(link)}">{html.escape(subject or shown)}</a>'
+        parts.append(raw(f"<h2>{a}</h2>" if subject else a))
+    elif subject:
+        parts.append(raw(f"<h2>{html.escape(subject)}</h2>"))
     # relative_url adds the site's folder, such as /what-caught-my-eye/ on github.io
     parts += ["<img src=\"{{ '/%s' | relative_url }}\" alt=\"\">" % p for p in photos]
     if text:
-        parts.append(raw(text))
+        parts.append(raw(body))
     title = subject or text.split("\n", 1)[0][:60] or ("Photo" if photos else link)
     post = (
         "---\n"
@@ -86,6 +93,16 @@ def to_post(msg):
         + "\n\n".join(parts) + "\n"
     )
     return f"_posts/{stem}.md", post, photos
+
+
+def plain(part):
+    """The text of a text/plain part, with lines a mail app split for width joined back up."""
+    text = part.get_content().replace("\r\n", "\n")
+    if part.get_param("format", "").lower() == "flowed":
+        # RFC 3676: a leading space is padding; a trailing space means the line carries on, except in "-- "
+        text = re.sub(r"(?m)^ ", "", text)
+        text = re.sub(r"(?m)(?<!^--) \n", "" if part.get_param("delsp", "").lower() == "yes" else " ", text)
+    return text
 
 
 def to_jpeg(data):
