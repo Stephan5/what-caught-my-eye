@@ -1,4 +1,9 @@
 ---
 layout: default
 ---
-{% include post.html post=page content=content %}
+{% include post.html post=page content=content single=true %}
+<nav class="pager" aria-label="More posts">
+{% if page.previous %}<a class="older" href="{{ page.previous.url | relative_url }}"><span>← Older</span>{{ page.previous.title }}</a>{% endif %}
+{% if page.next %}<a class="newer" href="{{ page.next.url | relative_url }}"><span>Newer →</span>{{ page.next.title }}</a>{% endif %}
+</nav>
+<p class="all"><a href="{{ '/' | relative_url }}">Back to all posts</a></p>
