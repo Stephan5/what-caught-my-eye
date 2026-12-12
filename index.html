@@ -1,0 +1,5 @@
+---
+layout: default
+---
+{% comment %}shortcut: every post on one page; add jekyll-paginate once it gets slow to scroll.{% endcomment %}
+{% for post in site.posts %}{% include post.html post=post content=post.content %}{% endfor %}

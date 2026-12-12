@@ -1,0 +1,56 @@
+name: Publish
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: publish
+
+jobs:
+  email:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      posted: ${{ steps.commit.outputs.posted }}
+    env:
+      IMAP_HOST: ${{ vars.IMAP_HOST }}
+      IMAP_USER: ${{ vars.IMAP_USER }}
+      IMAP_PASSWORD: ${{ secrets.IMAP_PASSWORD }}
+      ALLOWED_SENDERS: ${{ vars.ALLOWED_SENDERS }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/mail_to_posts.py fetch
+      - id: commit
+        run: |
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Post from email"
+          git push
+          echo "posted=true" >> "$GITHUB_OUTPUT"
+      # only once the posts are pushed, so a failed push leaves the emails to try again
+      - run: python3 scripts/mail_to_posts.py archive
+
+  deploy:
+    needs: email
+    if: github.event_name != 'schedule' || needs.email.outputs.posted == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }} # the branch tip, including the commit the email job just pushed
+      - uses: actions/configure-pages@v5
+      - uses: actions/jekyll-build-pages@v1
+      - uses: actions/upload-pages-artifact@v3
+      - id: deployment
+        uses: actions/deploy-pages@v4
