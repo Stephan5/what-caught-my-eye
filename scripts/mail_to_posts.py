@@ -123,7 +123,8 @@ def fetch(imap):
         msg = email.message_from_bytes(fetched[0][1], policy=email.policy.default)
         sender = parseaddr(str(msg["From"]))[1].lower()
         if sender not in allowed or not dmarc_pass(msg):
-            print(f"Moved an email from {sender} to Rejected: not an allowed sender, or it failed DMARC")
+            why = "isn't in ALLOWED_SENDERS" if sender not in allowed else "failed DMARC, so may not really be from them"
+            print(f"Moved an email from {sender} to Rejected: the sender {why}")
             move(imap, [uid], "Rejected")
             continue
         try:
