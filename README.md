@@ -15,7 +15,7 @@ Send an email to the blog's address. From an iPhone: **Share → Mail** from Pho
 
 Only emails from the addresses in `ALLOWED_SENDERS` that pass DMARC (that is, really came from that address) are posted. Anything else goes to the mailbox's **Rejected** folder. An email that can't be posted, such as one with an attachment that isn't a photo, goes to **Failed** and the run fails, so GitHub emails the repo's owner. Posted emails go to **Posted**.
 
-To fix or delete a post, edit or delete its file in `_posts/` on GitHub. The site republishes on its own.
+To delete the newest post, email the blog with the subject **Delete** (any case). Its photos and videos go with it. To fix or delete an older post, edit or delete its file in `_posts/` on GitHub (and its files in `photos/` and `videos/`). The site republishes on its own.
 
 ## Setting it up
 

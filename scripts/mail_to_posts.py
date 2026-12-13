@@ -47,8 +47,7 @@ def to_post(msg):
         date = datetime.now(timezone.utc)
     if date.tzinfo is None:
         date = date.replace(tzinfo=timezone.utc)
-    key = hashlib.sha1(str(msg["Message-ID"] or msg).encode()).hexdigest()[:8]
-    stem = f"{date:%Y-%m-%d-%H%M%S}-{key}"
+    stem = f"{date:%Y-%m-%d-%H%M%S}-{key(msg)}"
 
     subject = " ".join((msg["Subject"] or "").split())
     # shortcut: only reads the plain-text part, which iPhone and Gmail always send; add an HTML fallback if a client doesn't.
@@ -111,6 +110,32 @@ def to_post(msg):
         + "\n\n".join(parts) + "\n"
     )
     return f"_posts/{stem}.md", post, media
+
+
+def key(msg):
+    """A short id for an email that stays the same each time it's read."""
+    return hashlib.sha1(str(msg["Message-ID"] or msg).encode()).hexdigest()[:8]
+
+
+def is_delete(msg):
+    return (msg["Subject"] or "").strip().lower() == "delete"
+
+
+def delete_latest(msg, root=ROOT):
+    """Delete the newest post and its photos and videos; return its path, or None if this email already did."""
+    log = root / "_deleted.txt"  # the delete emails acted on, so a run retried before archiving can't delete a second post
+    done = log.read_text() if log.exists() else ""
+    if any(line.split()[0] == key(msg) for line in done.splitlines()):
+        return None
+    posts = sorted((root / "_posts").glob("*.md"))  # named by date, so the last is the newest
+    if not posts:
+        raise ValueError("there's no post to delete")
+    post = posts[-1]
+    for f in [post, *(root / "photos").glob(post.stem + "-*"), *(root / "videos").glob(post.stem + "-*")]:
+        f.unlink()
+    path = str(post.relative_to(root))
+    log.write_text(done + f"{key(msg)} {path}\n")
+    return path
 
 
 def plain(part):
@@ -190,9 +215,14 @@ def fetch(imap):
             move(imap, [uid], "Rejected")
             continue
         try:
+            if is_delete(msg):
+                gone = delete_latest(msg)
+                print(f"Deleted {gone}" if gone else "Already deleted the post for this email")
+                done.append(uid)
+                continue
             path, post, media = to_post(msg)
         except Exception as e:  # one bad email mustn't hold up the rest
-            print(f"::error::Couldn't post {msg['Subject']!r} ({msg['Date']}): {e}. Moved it to Failed.")
+            print(f"::error::Couldn't act on {msg['Subject']!r} ({msg['Date']}): {e}. Moved it to Failed.")
             move(imap, [uid], "Failed")
             failed += 1
             continue
