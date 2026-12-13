@@ -40,7 +40,8 @@ jobs:
 
   deploy:
     needs: email
-    if: github.event_name != 'schedule' || needs.email.outputs.posted == 'true'
+    # !cancelled() so posts pushed before an email failed still go live; the email job fails after pushing them
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.email.outputs.posted == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
