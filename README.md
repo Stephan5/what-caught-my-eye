@@ -2,6 +2,8 @@
 
 Email a photo, a link or a few words to the blog's address and it appears on the site, and in its RSS feed, usually within 5–15 minutes.
 
+https://github.com/user-attachments/assets/a50ae251-dc09-4020-9f93-32a402f30198
+
 ## Posting
 
 Send an email to the blog's address. From an iPhone: **Share → Mail** from Photos or Safari, type a comment, send.
