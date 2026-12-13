@@ -1,0 +1,13 @@
+# Temporary: checks whether GitHub fires any schedule in this repo. Delete once that's known.
+name: Schedule test
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Scheduled run fired at $(date -u)"
