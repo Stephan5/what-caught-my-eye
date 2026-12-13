@@ -38,6 +38,29 @@ def video(size="1920x1080"):
         return turned.read_bytes()
 
 
+def hdr_video(colour):
+    """A clip of one colour as an iPhone films it by default: HDR (HLG), 10-bit HEVC."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp, "hdr.mov")
+        subprocess.run([
+            get_ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", f"color=c={colour}:size=320x240:duration=1", "-vf",
+            "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv,zscale=t=linear:npl=100,format=gbrpf32le,"
+            "zscale=p=bt2020:t=arib-std-b67:m=bt2020nc:r=tv:npl=100,format=yuv420p10le",
+            "-c:v", "libx265", "-x265-params", "log-level=error", "-tag:v", "hvc1", out,
+        ], check=True)
+        return out.read_bytes()
+
+
+def first_frame(data):
+    """The middle pixel of a video's first frame, as RGB."""
+    with tempfile.TemporaryDirectory() as tmp:
+        src, png = Path(tmp, "v.mp4"), Path(tmp, "f.png")
+        src.write_bytes(data)
+        subprocess.run([get_ffmpeg_exe(), "-v", "error", "-i", src, "-frames:v", "1", png], check=True)
+        image = Image.open(png).convert("RGB")
+        return image.getpixel((image.width // 2, image.height // 2))
+
+
 def probe(data):
     """What ffmpeg says about a video."""
     with tempfile.NamedTemporaryFile(suffix=".mp4") as f:
@@ -137,6 +160,23 @@ class ToPost(unittest.TestCase):
         self.assertIn(" 720x1280", info)  # turned the right way up and shrunk to fit 1280
         self.assertNotIn("location", info)
         self.assertNotIn("rotation", info)
+
+    def test_hdr_video_keeps_its_colours(self):
+        source = hdr_video("0xC04020")
+        self.assertIn("arib-std-b67", probe(source))
+        _, _, media = to_post(mail(photos=[("video/quicktime", source)]))
+        out = next(iter(media.values()))
+        self.assertIn("yuv420p(tv, bt709,", probe(out))  # tagged as ordinary colour throughout, so browsers don't treat it as HDR
+        for got, want in zip(first_frame(out), (0xC0, 0x40, 0x20)):
+            self.assertAlmostEqual(got, want, delta=12)  # left as it is, it comes out around (113, 60, 32)
+
+    def test_ordinary_video_keeps_its_colours(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp, "sdr.mp4")
+            subprocess.run([get_ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "color=c=0xC04020:size=320x240:duration=1", "-c:v", "libx264", src], check=True)
+            _, _, media = to_post(mail(photos=[("video/mp4", src.read_bytes())]))
+        for got, want in zip(first_frame(next(iter(media.values()))), (0xC0, 0x40, 0x20)):
+            self.assertAlmostEqual(got, want, delta=12)
 
     def test_photos_and_videos_keep_their_order(self):
         _, _, media = to_post(mail("hi", photos=[("image/jpeg", photo()), ("video/mp4", video("320x240")), ("image/jpeg", photo())]))
