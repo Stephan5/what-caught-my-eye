@@ -1,6 +1,6 @@
 # Blog
 
-Email a photo, a video, a link or a few words to the blog's address and it appears on the site, and in its RSS feed, usually within 5–15 minutes.
+Email a photo, a video, a link or a few words to the blog's address and it appears on the site, and in its RSS feed, usually within a few minutes.
 
 https://github.com/user-attachments/assets/33d293f0-c22d-4396-938f-bf50c499871a
 
@@ -25,12 +25,18 @@ To fix or delete a post, edit or delete its file in `_posts/` on GitHub. The sit
    - Secret: `IMAP_PASSWORD` = the app password, without spaces.
 3. **Settings → Pages → Source: GitHub Actions.**
 4. Edit `title` and `description` in `_config.yml`. The site's address comes from the Pages settings, so it follows the custom domain once one is set.
-5. **Actions → Publish → Run workflow**, then send a test email and run it again (or wait 5 minutes).
-6. **The domain**, once it works on `<user>.github.io/<repo>`: put the domain in **Settings → Pages → Custom domain**, then follow GitHub's [DNS instructions](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site) and tick **Enforce HTTPS**. Also [verify the domain](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/verifying-your-custom-domain-for-github-pages) so nobody else can claim it. Don't touch the domain's MX records; its email is unaffected.
+5. **Something to start Publish when mail arrives.** GitHub's own schedule has never fired in this repo, so a script on the Gmail account does it instead:
+   1. At <https://github.com/settings/personal-access-tokens/new>, make a fine-grained token: **Only select repositories** → this repo, **Permissions → Actions: Read and write**, and the longest expiry offered.
+   2. Signed in as the blog's Gmail account, open <https://script.google.com> → **New project**, and replace its code with `scripts/start_publish.gs`.
+   3. **Project Settings → Script Properties → Add script property**: `GITHUB_TOKEN` = the token.
+   4. Back in **Editor**, choose `setUp` and press **Run**. Allow it access when asked; Google warns that the app isn't verified, so choose **Advanced → Go to (project name)**.
+   5. Send a test email. Within about a minute a run appears under **Actions → Publish**.
+6. **Actions → Publish → Run workflow** whenever you want to publish without waiting.
+7. **The domain**, once it works on `<user>.github.io/<repo>`: put the domain in **Settings → Pages → Custom domain**, then follow GitHub's [DNS instructions](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site) and tick **Enforce HTTPS**. Also [verify the domain](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/verifying-your-custom-domain-for-github-pages) so nobody else can claim it. Don't touch the domain's MX records; its email is unaffected.
 
 ## Things to know
 
-- **GitHub turns off the 5-minute check after 60 days without a commit.** It emails a warning first. If posting stops after a quiet spell, re-enable the workflow under **Actions**.
+- **The token expires.** GitHub emails a reminder first. Make a new one the same way and replace `GITHUB_TOKEN` in the script's properties. Until then, nothing posts, and Google emails the blog's Gmail account about the script failing.
 - The repo has to be public for GitHub Pages and the Actions minutes to be free. Everything in it is on the public site anyway.
 - Only Gmail's way of reporting DMARC has been checked. Another provider may need `dmarc_pass` in `scripts/mail_to_posts.py` adjusting.
 
