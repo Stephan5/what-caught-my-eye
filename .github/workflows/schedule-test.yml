@@ -1,13 +1,18 @@
 # Temporary: checks whether GitHub fires any schedule in this repo. Delete once that's known.
 name: Schedule test
+# shows which cron fired in the run list; GitHub's cron is UTC
+run-name: ${{ github.event_name == 'schedule' && format('Cron {0}', github.event.schedule) || 'Manual' }}
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/5 * * * *" # the shortest interval GitHub allows
+    - cron: "3-59/10 * * * *" # off the busy top of the hour
+    - cron: "17 * * * *" # hourly, at an odd minute
+    - cron: "45 14 * * *" # daily at 14:45 UTC
   workflow_dispatch:
 
 jobs:
   tick:
     runs-on: ubuntu-latest
     steps:
-      - run: echo "Scheduled run fired at $(date -u)"
+      - run: echo "Cron '${{ github.event.schedule }}' fired at $(date -u)"
