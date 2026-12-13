@@ -1,9 +1,12 @@
 import io
+import subprocess
 import sys
+import tempfile
 import unittest
 from email.message import EmailMessage
 from pathlib import Path
 
+from imageio_ffmpeg import get_ffmpeg_exe
 from PIL import Image
 from pillow_heif import register_heif_opener
 
@@ -22,6 +25,38 @@ def photo(fmt="JPEG", size=(40, 30), orientation=1):
     out = io.BytesIO()
     Image.new("RGB", size, "red").save(out, fmt, exif=exif.tobytes())
     return out.getvalue()
+
+
+def video(size="1920x1080"):
+    """A phone-style video: filmed sideways with a rotation flag, and tagged with where it was filmed."""
+    with tempfile.TemporaryDirectory() as tmp:
+        flat, turned = Path(tmp, "a.mov"), Path(tmp, "b.mov")
+        ffmpeg = [get_ffmpeg_exe(), "-v", "error"]
+        subprocess.run(ffmpeg + ["-f", "lavfi", "-i", f"testsrc=size={size}:duration=1", "-f", "lavfi", "-i", "sine=duration=1",
+                                 "-metadata", "location=+51.5000-000.1000/", "-c:v", "libx264", "-c:a", "aac", flat], check=True)
+        subprocess.run(ffmpeg + ["-display_rotation", "90", "-i", flat, "-c", "copy", turned], check=True)
+        return turned.read_bytes()
+
+
+def hdr_video(colour):
+    """A clip of one colour as an iPhone films it by default: HDR (HLG), 10-bit HEVC."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp, "hdr.mov")
+        subprocess.run([
+            get_ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", f"color=c={colour}:size=320x240:duration=1", "-vf",
+            "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv,zscale=t=linear:npl=100,format=gbrpf32le,"
+            "zscale=p=bt2020:t=arib-std-b67:m=bt2020nc:r=tv:npl=100,format=yuv420p10le",
+            "-c:v", "libx265", "-x265-params", "log-level=error", "-tag:v", "hvc1", out,
+        ], check=True)
+        return out.read_bytes()
+
+
+def probe(data):
+    """What ffmpeg says about a video."""
+    with tempfile.NamedTemporaryFile(suffix=".mp4") as f:
+        f.write(data)
+        f.flush()
+        return subprocess.run([get_ffmpeg_exe(), "-hide_banner", "-i", f.name], capture_output=True, text=True).stderr
 
 
 def mail(body="", subject="", photos=(), auth="mx.google.com; dkim=pass; dmarc=pass header.from=icloud.com"):
@@ -100,6 +135,35 @@ class ToPost(unittest.TestCase):
                 self.assertEqual(out.format, "JPEG")
                 self.assertEqual(out.size, (30, 40))  # turned the right way up
                 self.assertEqual(dict(out.getexif()), {})
+
+    def test_video_is_kept_as_it_is_without_location(self):
+        source = video()
+        self.assertIn("location", probe(source))
+        path, post, media = to_post(mail(photos=[("video/quicktime", source)]))
+        stem = path[len("_posts/"):-3]
+        self.assertEqual(list(media), [f"videos/{stem}-1.mp4"])
+        self.assertIn(f"<video src=\"{{{{ '/videos/{stem}-1.mp4' | relative_url }}}}\" controls playsinline preload=\"metadata\"></video>", post)
+        self.assertIn('title: "Video"', post)
+        info = probe(media[f"videos/{stem}-1.mp4"])
+        self.assertIn("Video: h264", info)
+        self.assertIn("Audio: aac", info)
+        self.assertIn(" 1920x1080", info)
+        self.assertIn("rotation of 90", info)  # browsers turn it the right way up as they play it
+        self.assertNotIn("location", info)
+
+    def test_hdr_video_stays_hdr(self):
+        _, _, media = to_post(mail(photos=[("video/quicktime", hdr_video("0xC04020"))]))
+        info = probe(next(iter(media.values())))
+        self.assertIn("Video: hevc (Main 10) (hvc1", info)  # Safari only plays HEVC tagged hvc1
+        self.assertIn("bt2020nc/bt2020/arib-std-b67", info)
+
+    def test_photos_and_videos_keep_their_order(self):
+        _, _, media = to_post(mail("hi", photos=[("image/jpeg", photo()), ("video/mp4", video("320x240")), ("image/jpeg", photo())]))
+        self.assertEqual([p.split("-")[-1] for p in media], ["1.jpg", "2.mp4", "3.jpg"])
+
+    def test_attachment_that_isnt_a_video_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "isn't a video"):
+            to_post(mail("hi", photos=[("video/quicktime", b"not a video")]))
 
     def test_big_photos_are_shrunk(self):
         _, _, photos = to_post(mail("hi", photos=[("image/jpeg", photo(size=(4032, 3024)))]))
