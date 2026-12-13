@@ -100,6 +100,13 @@ class ToPost(unittest.TestCase):
                 _, post, _ = to_post(mail(body))
                 self.assertIn(f'<a href="{link}">{shown}</a>', post)
 
+    def test_link_preview_placeholder_is_dropped(self):
+        # iPhone Mail puts U+FFFC in the plain text where it shows a link preview
+        _, post, _ = to_post(mail("https://example.com/page\ufffc\nNice \ufffc one", "Hello"))
+        self.assertIn('<a href="https://example.com/page">Hello</a>', post)
+        self.assertIn("Nice  one", post)
+        self.assertNotIn("\ufffc", post)
+
     def test_email_address_is_not_a_link(self):
         _, post, _ = to_post(mail("Write to dad@example.com about it"))
         self.assertNotIn("<a ", post)

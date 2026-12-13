@@ -109,7 +109,8 @@ def to_post(msg):
 
 def plain(part):
     """The text of a text/plain part, with lines a mail app split for width joined back up."""
-    text = part.get_content().replace("\r\n", "\n")
+    # U+FFFC is iPhone Mail's placeholder for a link preview; left in, it ends up inside the link
+    text = part.get_content().replace("\r\n", "\n").replace("￼", "")
     if part.get_param("format", "").lower() == "flowed":
         # RFC 3676: a leading space is padding; a trailing space means the line carries on, except in "-- "
         text = re.sub(r"(?m)^ ", "", text)
