@@ -16,11 +16,14 @@ import json
 import os
 import re
 import ssl
+import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 from email.utils import parseaddr, parsedate_to_datetime
 from pathlib import Path
 
+from imageio_ffmpeg import get_ffmpeg_exe
 from PIL import Image, ImageOps
 from pillow_heif import register_heif_opener
 
@@ -29,13 +32,16 @@ register_heif_opener()  # iPhones send HEIC
 ROOT = Path(__file__).resolve().parent.parent
 STATE = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "mail_to_posts.json"
 MAX_SIDE = 2000  # pixels; plenty for a blog, a fraction of a phone photo's size
+MAX_VIDEO_SIDE = 1280
+# GitHub refuses files over 100MB, and a refused push would hold up every post after it
+MAX_VIDEO_BYTES = 50_000_000
 # A full address, or a bare domain such as example.co.uk/page; not the domain in an email address.
 URL = re.compile(r"<?(https?://[^\s<>]+|(?<![@\w.-])(?:[A-Za-z0-9-]+\.)+[a-z]{2,}(?![\w@-])(?:/[^\s<>]*)?)>?")
 SIGNATURE = re.compile(r"^(?:-- ?|Sent from my .*)$", re.M)
 
 
 def to_post(msg):
-    """Return (post path, post file text, {photo path: bytes}) for one email."""
+    """Return (post path, post file text, {photo or video path: bytes}) for one email."""
     try:
         date = parsedate_to_datetime(msg["Date"])
     except (TypeError, ValueError):
@@ -61,15 +67,19 @@ def to_post(msg):
     text = text.strip()
     body = "\n\n".join("<br>\n".join(p.strip().split("\n")) for p in re.split(r"\n\s*\n", text))
 
-    photos = {}
+    media = {}
     for part in msg.walk():
-        # anything that isn't text must be a photo, so an attachment is never dropped without anyone knowing
+        # anything that isn't text or a video must be a photo, so an attachment is never dropped without anyone knowing
         if part.get_content_maintype() in ("multipart", "text"):
             continue
-        photos[f"photos/{stem}-{len(photos) + 1}.jpg"] = to_jpeg(part.get_content())
+        n = len(media) + 1
+        if part.get_content_maintype() == "video":
+            media[f"videos/{stem}-{n}.mp4"] = to_mp4(part.get_content())
+        else:
+            media[f"photos/{stem}-{n}.jpg"] = to_jpeg(part.get_content())
 
-    if not (text or link or photos):
-        raise ValueError("it has no text, link or photo")
+    if not (text or link or media):
+        raise ValueError("it has no text, link, photo or video")
 
     def raw(s):  # stops Jekyll treating {{ or {% in what he writes as template code
         return "{% raw %}\n" + s + "\n{% endraw %}"
@@ -81,10 +91,13 @@ def to_post(msg):
     elif subject:
         parts.append(raw(f"<h2>{html.escape(subject)}</h2>"))
     # relative_url adds the site's folder, such as /what-caught-my-eye/ on github.io
-    parts += ["<img src=\"{{ '/%s' | relative_url }}\" alt=\"\">" % p for p in photos]
+    for p in media:
+        src = "{{ '/%s' | relative_url }}" % p
+        parts.append(f'<video src="{src}" controls playsinline preload="metadata"></video>' if p.endswith(".mp4") else f'<img src="{src}" alt="">')
     if text:
         parts.append(raw(body))
-    title = subject or text.split("\n", 1)[0][:60] or ("Photo" if photos else link)
+    kind = next(("Video" if p.endswith(".mp4") else "Photo" for p in media), None)
+    title = subject or text.split("\n", 1)[0][:60] or kind or link
     post = (
         "---\n"
         f"title: {json.dumps(title, ensure_ascii=False)}\n"  # a JSON string is valid YAML
@@ -92,7 +105,7 @@ def to_post(msg):
         "---\n"
         + "\n\n".join(parts) + "\n"
     )
-    return f"_posts/{stem}.md", post, photos
+    return f"_posts/{stem}.md", post, media
 
 
 def plain(part):
@@ -119,6 +132,29 @@ def to_jpeg(data):
     out = io.BytesIO()
     image.save(out, "JPEG", quality=85)
     return out.getvalue()
+
+
+def to_mp4(data):
+    """Re-encode a video as an MP4 any browser can play, upright, at most MAX_VIDEO_SIDE, without its metadata.
+
+    As with photos, the metadata includes where it was filmed.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        src, out = Path(tmp, "in"), Path(tmp, "out.mp4")  # files, not pipes: a phone's video has its index at the end
+        src.write_bytes(data)
+        fit = f"w='min(iw,{MAX_VIDEO_SIDE})':h='min(ih,{MAX_VIDEO_SIDE})':force_original_aspect_ratio=decrease:force_divisible_by=2"
+        # shortcut: HDR (an iPhone's default) isn't tone-mapped, so it may look a little flat; add zscale+tonemap if it does.
+        run = subprocess.run([
+            get_ffmpeg_exe(), "-v", "error", "-i", src,
+            "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1", "-map_chapters", "-1",
+            "-vf", f"scale={fit}", "-c:v", "libx264", "-crf", "26", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out,
+        ], capture_output=True, text=True, timeout=600)
+        if run.returncode:
+            raise ValueError(f"an attachment isn't a video that can be read ({run.stderr.strip()[-300:]})")
+        if out.stat().st_size > MAX_VIDEO_BYTES:
+            raise ValueError(f"a video is too long to post ({out.stat().st_size // 1_000_000}MB once shrunk)")
+        return out.read_bytes()
 
 
 def dmarc_pass(msg):
@@ -148,16 +184,16 @@ def fetch(imap):
             move(imap, [uid], "Rejected")
             continue
         try:
-            path, post, photos = to_post(msg)
+            path, post, media = to_post(msg)
         except Exception as e:  # one bad email mustn't hold up the rest
             print(f"::error::Couldn't post {msg['Subject']!r} ({msg['Date']}): {e}. Moved it to Failed.")
             move(imap, [uid], "Failed")
             failed += 1
             continue
         if not (ROOT / path).exists():  # already posted on a run that failed before archiving
-            for photo, data in photos.items():
-                (ROOT / photo).parent.mkdir(exist_ok=True)
-                (ROOT / photo).write_bytes(data)
+            for file, data in media.items():
+                (ROOT / file).parent.mkdir(exist_ok=True)
+                (ROOT / file).write_bytes(data)
             (ROOT / path).parent.mkdir(exist_ok=True)
             (ROOT / path).write_text(post)
             print(f"Wrote {path}")

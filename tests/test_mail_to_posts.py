@@ -1,9 +1,12 @@
 import io
+import subprocess
 import sys
+import tempfile
 import unittest
 from email.message import EmailMessage
 from pathlib import Path
 
+from imageio_ffmpeg import get_ffmpeg_exe
 from PIL import Image
 from pillow_heif import register_heif_opener
 
@@ -22,6 +25,25 @@ def photo(fmt="JPEG", size=(40, 30), orientation=1):
     out = io.BytesIO()
     Image.new("RGB", size, "red").save(out, fmt, exif=exif.tobytes())
     return out.getvalue()
+
+
+def video(size="1920x1080"):
+    """A phone-style video: filmed sideways with a rotation flag, and tagged with where it was filmed."""
+    with tempfile.TemporaryDirectory() as tmp:
+        flat, turned = Path(tmp, "a.mov"), Path(tmp, "b.mov")
+        ffmpeg = [get_ffmpeg_exe(), "-v", "error"]
+        subprocess.run(ffmpeg + ["-f", "lavfi", "-i", f"testsrc=size={size}:duration=1", "-f", "lavfi", "-i", "sine=duration=1",
+                                 "-metadata", "location=+51.5000-000.1000/", "-c:v", "libx264", "-c:a", "aac", flat], check=True)
+        subprocess.run(ffmpeg + ["-display_rotation", "90", "-i", flat, "-c", "copy", turned], check=True)
+        return turned.read_bytes()
+
+
+def probe(data):
+    """What ffmpeg says about a video."""
+    with tempfile.NamedTemporaryFile(suffix=".mp4") as f:
+        f.write(data)
+        f.flush()
+        return subprocess.run([get_ffmpeg_exe(), "-hide_banner", "-i", f.name], capture_output=True, text=True).stderr
 
 
 def mail(body="", subject="", photos=(), auth="mx.google.com; dkim=pass; dmarc=pass header.from=icloud.com"):
@@ -100,6 +122,29 @@ class ToPost(unittest.TestCase):
                 self.assertEqual(out.format, "JPEG")
                 self.assertEqual(out.size, (30, 40))  # turned the right way up
                 self.assertEqual(dict(out.getexif()), {})
+
+    def test_video_becomes_upright_small_mp4_without_location(self):
+        source = video()
+        self.assertIn("location", probe(source))
+        path, post, media = to_post(mail(photos=[("video/quicktime", source)]))
+        stem = path[len("_posts/"):-3]
+        self.assertEqual(list(media), [f"videos/{stem}-1.mp4"])
+        self.assertIn(f"<video src=\"{{{{ '/videos/{stem}-1.mp4' | relative_url }}}}\" controls playsinline preload=\"metadata\"></video>", post)
+        self.assertIn('title: "Video"', post)
+        info = probe(media[f"videos/{stem}-1.mp4"])
+        self.assertIn("Video: h264", info)
+        self.assertIn("Audio: aac", info)
+        self.assertIn(" 720x1280", info)  # turned the right way up and shrunk to fit 1280
+        self.assertNotIn("location", info)
+        self.assertNotIn("rotation", info)
+
+    def test_photos_and_videos_keep_their_order(self):
+        _, _, media = to_post(mail("hi", photos=[("image/jpeg", photo()), ("video/mp4", video("320x240")), ("image/jpeg", photo())]))
+        self.assertEqual([p.split("-")[-1] for p in media], ["1.jpg", "2.mp4", "3.jpg"])
+
+    def test_attachment_that_isnt_a_video_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "isn't a video"):
+            to_post(mail("hi", photos=[("video/quicktime", b"not a video")]))
 
     def test_big_photos_are_shrunk(self):
         _, _, photos = to_post(mail("hi", photos=[("image/jpeg", photo(size=(4032, 3024)))]))

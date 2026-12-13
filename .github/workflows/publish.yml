@@ -26,6 +26,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+          cache: pip # the ffmpeg wheel is large, and this runs every 5 minutes
       - run: pip install -r requirements.txt
       - run: python3 scripts/mail_to_posts.py fetch
       - id: commit
