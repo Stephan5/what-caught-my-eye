@@ -11,7 +11,7 @@ from PIL import Image
 from pillow_heif import register_heif_opener
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-from mail_to_posts import dmarc_pass, to_post  # noqa: E402
+from mail_to_posts import delete_latest, dmarc_pass, is_delete, to_post  # noqa: E402
 
 register_heif_opener()
 
@@ -210,6 +210,49 @@ class ToPost(unittest.TestCase):
 
     def test_same_email_gives_same_path(self):
         self.assertEqual(to_post(mail("a"))[0], to_post(mail("a"))[0])
+
+
+class Delete(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        for stem in ("2026-12-12-090000-aaaaaaaa", "2026-12-13-090000-bbbbbbbb"):
+            for f in (f"_posts/{stem}.md", f"photos/{stem}-1.jpg", f"videos/{stem}-2.mp4"):
+                (self.root / f).parent.mkdir(exist_ok=True)
+                (self.root / f).write_text("x")
+
+    def files(self):
+        return sorted(str(f.relative_to(self.root)) for f in self.root.rglob("*") if f.is_file() and f.name != "_deleted.txt")
+
+    def test_subject_delete_in_any_case(self):
+        for subject in ("Delete", "delete", " DELETE "):
+            self.assertTrue(is_delete(mail(subject=subject)))
+        for subject in ("", "Deleted", "Delete this", "Postbox"):
+            self.assertFalse(is_delete(mail(subject=subject)))
+
+    def test_deletes_the_latest_post_and_its_media(self):
+        self.assertEqual(delete_latest(mail(subject="Delete"), self.root), "_posts/2026-12-13-090000-bbbbbbbb.md")
+        self.assertEqual(self.files(), ["_posts/2026-12-12-090000-aaaaaaaa.md", "photos/2026-12-12-090000-aaaaaaaa-1.jpg",
+                                        "videos/2026-12-12-090000-aaaaaaaa-2.mp4"])
+
+    def test_same_email_twice_deletes_only_one_post(self):
+        # a run that pushed the deletion but failed before archiving the email sees it again
+        delete_latest(mail(subject="Delete"), self.root)
+        self.assertIsNone(delete_latest(mail(subject="Delete"), self.root))
+        self.assertIn("_posts/2026-12-12-090000-aaaaaaaa.md", self.files())
+
+    def test_another_delete_email_deletes_the_next(self):
+        delete_latest(mail(subject="Delete"), self.root)
+        msg = mail(subject="Delete")
+        msg.replace_header("Message-ID", "<other@icloud.com>")
+        self.assertEqual(delete_latest(msg, self.root), "_posts/2026-12-12-090000-aaaaaaaa.md")
+
+    def test_nothing_to_delete(self):
+        empty = self.root / "empty"
+        empty.mkdir()
+        with self.assertRaisesRegex(ValueError, "no post to delete"):
+            delete_latest(mail(subject="Delete"), empty)
 
 
 class Dmarc(unittest.TestCase):
