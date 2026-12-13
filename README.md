@@ -2,7 +2,7 @@
 
 Email a photo, a link or a few words to the blog's address and it appears on the site, and in its RSS feed, usually within 5–15 minutes.
 
-https://github.com/user-attachments/assets/a50ae251-dc09-4020-9f93-32a402f30198
+https://github.com/user-attachments/assets/33d293f0-c22d-4396-938f-bf50c499871a
 
 ## Posting
 
