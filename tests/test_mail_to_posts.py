@@ -107,6 +107,30 @@ class ToPost(unittest.TestCase):
         self.assertIn("Nice  one", post)
         self.assertNotIn("\ufffc", post)
 
+    def test_link_preview_card_is_dropped(self):
+        # as iPhone Mail sends a pasted link: the card's title and site follow it in the text, and its picture is in the HTML
+        msg = mail("A test post.\n\nhttps://github.com/Stephan5/what-caught-my-eye\ufffc\nStephan5/what-caught-my-eye\ngithub.com", "Hello")
+        msg.add_alternative('<div class="apple-rich-link"><a class="lp-rich-link" href="https://github.com/Stephan5/what-caught-my-eye">'
+                            '<img class="lp-rich-link-mediaImage" alt="what-caught-my-eye.png" src="cid:CARD-1"></a></div>', subtype="html")
+        msg.get_payload()[1].add_related(photo("PNG"), maintype="image", subtype="png", cid="<CARD-1>")
+        _, post, media = to_post(msg)
+        self.assertIn('<a href="https://github.com/Stephan5/what-caught-my-eye">Hello</a>', post)
+        self.assertNotIn("Stephan5/what-caught-my-eye\n", post)
+        self.assertNotIn("github.com\n{% endraw", post)
+        self.assertEqual(media, {})
+
+    def test_link_preview_card_with_www_is_dropped(self):
+        _, post, _ = to_post(mail("https://www.bbc.co.uk/news/x\ufffc\nA headline\nbbc.co.uk\n\nGood read"))
+        self.assertNotIn("A headline", post)
+        self.assertIn("Good read", post)
+
+    def test_photo_shown_in_the_html_is_kept(self):
+        msg = mail("Look")
+        msg.add_alternative('<p>Look</p><img src="cid:PHOTO-1">', subtype="html")
+        msg.get_payload()[1].add_related(photo(), maintype="image", subtype="jpeg", cid="<PHOTO-1>")
+        _, _, media = to_post(msg)
+        self.assertEqual(len(media), 1)
+
     def test_email_address_is_not_a_link(self):
         _, post, _ = to_post(mail("Write to dad@example.com about it"))
         self.assertNotIn("<a ", post)
