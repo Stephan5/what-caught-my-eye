@@ -51,16 +51,6 @@ def hdr_video(colour):
         return out.read_bytes()
 
 
-def first_frame(data):
-    """The middle pixel of a video's first frame, as RGB."""
-    with tempfile.TemporaryDirectory() as tmp:
-        src, png = Path(tmp, "v.mp4"), Path(tmp, "f.png")
-        src.write_bytes(data)
-        subprocess.run([get_ffmpeg_exe(), "-v", "error", "-i", src, "-frames:v", "1", png], check=True)
-        image = Image.open(png).convert("RGB")
-        return image.getpixel((image.width // 2, image.height // 2))
-
-
 def probe(data):
     """What ffmpeg says about a video."""
     with tempfile.NamedTemporaryFile(suffix=".mp4") as f:
@@ -146,7 +136,7 @@ class ToPost(unittest.TestCase):
                 self.assertEqual(out.size, (30, 40))  # turned the right way up
                 self.assertEqual(dict(out.getexif()), {})
 
-    def test_video_becomes_upright_small_mp4_without_location(self):
+    def test_video_is_kept_as_it_is_without_location(self):
         source = video()
         self.assertIn("location", probe(source))
         path, post, media = to_post(mail(photos=[("video/quicktime", source)]))
@@ -157,26 +147,15 @@ class ToPost(unittest.TestCase):
         info = probe(media[f"videos/{stem}-1.mp4"])
         self.assertIn("Video: h264", info)
         self.assertIn("Audio: aac", info)
-        self.assertIn(" 720x1280", info)  # turned the right way up and shrunk to fit 1280
+        self.assertIn(" 1920x1080", info)
+        self.assertIn("rotation of 90", info)  # browsers turn it the right way up as they play it
         self.assertNotIn("location", info)
-        self.assertNotIn("rotation", info)
 
-    def test_hdr_video_keeps_its_colours(self):
-        source = hdr_video("0xC04020")
-        self.assertIn("arib-std-b67", probe(source))
-        _, _, media = to_post(mail(photos=[("video/quicktime", source)]))
-        out = next(iter(media.values()))
-        self.assertIn("yuv420p(tv, bt709,", probe(out))  # tagged as ordinary colour throughout, so browsers don't treat it as HDR
-        for got, want in zip(first_frame(out), (0xC0, 0x40, 0x20)):
-            self.assertAlmostEqual(got, want, delta=12)  # left as it is, it comes out around (113, 60, 32)
-
-    def test_ordinary_video_keeps_its_colours(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            src = Path(tmp, "sdr.mp4")
-            subprocess.run([get_ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "color=c=0xC04020:size=320x240:duration=1", "-c:v", "libx264", src], check=True)
-            _, _, media = to_post(mail(photos=[("video/mp4", src.read_bytes())]))
-        for got, want in zip(first_frame(next(iter(media.values()))), (0xC0, 0x40, 0x20)):
-            self.assertAlmostEqual(got, want, delta=12)
+    def test_hdr_video_stays_hdr(self):
+        _, _, media = to_post(mail(photos=[("video/quicktime", hdr_video("0xC04020"))]))
+        info = probe(next(iter(media.values())))
+        self.assertIn("Video: hevc (Main 10) (hvc1", info)  # Safari only plays HEVC tagged hvc1
+        self.assertIn("bt2020nc/bt2020/arib-std-b67", info)
 
     def test_photos_and_videos_keep_their_order(self):
         _, _, media = to_post(mail("hi", photos=[("image/jpeg", photo()), ("video/mp4", video("320x240")), ("image/jpeg", photo())]))

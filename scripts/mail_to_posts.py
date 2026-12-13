@@ -32,15 +32,11 @@ register_heif_opener()  # iPhones send HEIC
 ROOT = Path(__file__).resolve().parent.parent
 STATE = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "mail_to_posts.json"
 MAX_SIDE = 2000  # pixels; plenty for a blog, a fraction of a phone photo's size
-MAX_VIDEO_SIDE = 1280
 # GitHub refuses files over 100MB, and a refused push would hold up every post after it
 MAX_VIDEO_BYTES = 50_000_000
 # A full address, or a bare domain such as example.co.uk/page; not the domain in an email address.
 URL = re.compile(r"<?(https?://[^\s<>]+|(?<![@\w.-])(?:[A-Za-z0-9-]+\.)+[a-z]{2,}(?![\w@-])(?:/[^\s<>]*)?)>?")
 SIGNATURE = re.compile(r"^(?:-- ?|Sent from my .*)$", re.M)
-HDR = re.compile(r"Video:.*\b(?:arib-std-b67|smpte2084)\b")  # HLG, which iPhones film in by default, or PQ
-# HDR to ordinary (SDR) colour; mobius leaves colours an SDR screen can show as they were and only rolls off the highlights
-TONEMAP = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=mobius:desat=0,zscale=t=bt709:m=bt709:r=tv"
 
 
 def to_post(msg):
@@ -138,30 +134,24 @@ def to_jpeg(data):
 
 
 def to_mp4(data):
-    """Re-encode a video as an MP4 any browser can play, upright, at most MAX_VIDEO_SIDE, in ordinary colour, without its metadata.
+    """Copy a video into an MP4 as it is, HDR and all, without its metadata.
 
-    As with photos, the metadata includes where it was filmed.
+    As with photos, the metadata includes where it was filmed. The video isn't re-encoded: an iPhone's HEVC or H.264
+    plays in Safari, Edge, Chrome (except on Linux) and recent Firefox.
     """
     with tempfile.TemporaryDirectory() as tmp:
         src, out = Path(tmp, "in"), Path(tmp, "out.mp4")  # files, not pipes: a phone's video has its index at the end
         src.write_bytes(data)
-        ffmpeg = get_ffmpeg_exe()
-        filters = [f"scale=w='min(iw,{MAX_VIDEO_SIDE})':h='min(ih,{MAX_VIDEO_SIDE})':force_original_aspect_ratio=decrease:force_divisible_by=2"]
-        tags = []
-        # HDR shown as it is looks washed out in most browsers, so it's turned into ordinary colour
-        if HDR.search(subprocess.run([ffmpeg, "-hide_banner", "-i", src], capture_output=True, text=True, timeout=60).stderr):
-            filters.append(TONEMAP)
-            tags = ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
+        # only the first video and audio track: an iPhone's other tracks are metadata, location included
         run = subprocess.run([
-            ffmpeg, "-v", "error", "-i", src,
+            get_ffmpeg_exe(), "-v", "error", "-i", src,
             "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1", "-map_chapters", "-1",
-            "-vf", ",".join(filters), "-c:v", "libx264", "-crf", "26", "-pix_fmt", "yuv420p", *tags,
-            "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out,
+            "-c", "copy", "-movflags", "+faststart", out,
         ], capture_output=True, text=True, timeout=600)
         if run.returncode:
             raise ValueError(f"an attachment isn't a video that can be read ({run.stderr.strip()[-300:]})")
         if out.stat().st_size > MAX_VIDEO_BYTES:
-            raise ValueError(f"a video is too long to post ({out.stat().st_size // 1_000_000}MB once shrunk)")
+            raise ValueError(f"a video is too big to post ({out.stat().st_size // 1_000_000}MB)")
         return out.read_bytes()
 
 
