@@ -1,6 +1,6 @@
 # Blog
 
-Email a photo, a link or a few words to the blog's address and it appears on the site, and in its RSS feed, usually within 5–15 minutes.
+Email a photo, a video, a link or a few words to the blog's address and it appears on the site, and in its RSS feed, usually within 5–15 minutes.
 
 ## Posting
 
