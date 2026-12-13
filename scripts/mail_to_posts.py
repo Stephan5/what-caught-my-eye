@@ -66,10 +66,16 @@ def to_post(msg):
     text = text.strip()
     body = "\n\n".join("<br>\n".join(p.strip().split("\n")) for p in re.split(r"\n\s*\n", text))
 
+    # iPhone Mail's preview card for a link embeds a picture of the page; he didn't send it as a photo
+    previews = {
+        cid for p in msg.walk() if p.get_content_type() == "text/html"
+        for tag in re.findall(r"<img\b[^>]*>", p.get_content()) if "lp-rich-link" in tag
+        for cid in re.findall(r'src="cid:([^"]+)"', tag)
+    }
     media = {}
     for part in msg.walk():
         # anything that isn't text or a video must be a photo, so an attachment is never dropped without anyone knowing
-        if part.get_content_maintype() in ("multipart", "text"):
+        if part.get_content_maintype() in ("multipart", "text") or (part["Content-ID"] or "").strip("<>") in previews:
             continue
         n = len(media) + 1
         if part.get_content_maintype() == "video":
@@ -109,13 +115,14 @@ def to_post(msg):
 
 def plain(part):
     """The text of a text/plain part, with lines a mail app split for width joined back up."""
-    # U+FFFC is iPhone Mail's placeholder for a link preview; left in, it ends up inside the link
-    text = part.get_content().replace("\r\n", "\n").replace("￼", "")
+    text = part.get_content().replace("\r\n", "\n")
     if part.get_param("format", "").lower() == "flowed":
         # RFC 3676: a leading space is padding; a trailing space means the line carries on, except in "-- "
         text = re.sub(r"(?m)^ ", "", text)
         text = re.sub(r"(?m)(?<!^--) \n", "" if part.get_param("delsp", "").lower() == "yes" else " ", text)
-    return text
+    # iPhone Mail writes a link's preview card as the link, U+FFFC, then the page's title and its site on their own lines
+    text = re.sub(r"(https?://(?:www\.)?([^/\s\ufffc]+)[^\s\ufffc]*)\ufffc(?:\n[^\n]*)?\n\2(?=\n|$)", r"\1", text)
+    return text.replace("\ufffc", "")  # left in, it ends up inside the link
 
 
 def to_jpeg(data):
