@@ -1,6 +1,6 @@
 # Blog
 
-Email a photo, a link or a few words to the blog's address and it appears on the site, and in its RSS feed, usually within 5–15 minutes.
+Email a photo, a video, a link or a few words to the blog's address and it appears on the site, and in its RSS feed, usually within 5–15 minutes.
 
 https://github.com/user-attachments/assets/33d293f0-c22d-4396-938f-bf50c499871a
 
@@ -11,6 +11,7 @@ Send an email to the blog's address. From an iPhone: **Share → Mail** from Pho
 - **Subject**: optional. For a link, it's the link's text (Safari fills in the page title).
 - **Body**: the comment. The first web address in it becomes the link. "Sent from my iPhone" and anything after it is dropped.
 - **Photos**: attach any number, at any size, HEIC included. Each is saved as a JPEG at most 2000px across, turned the right way up, with its metadata removed. That metadata includes where the photo was taken, so it never ends up on the site.
+- **Videos**: attach them the same way. Each is saved as an MP4 as filmed, HDR included, with its metadata (and so where it was filmed) removed. It plays in Safari, Edge, Chrome (except on Linux) and recent Firefox. A video over 50MB goes to **Failed**. Mail on an iPhone sends a big video as a Mail Drop link rather than an attachment, which won't post as a video, so keep videos short.
 
 Only emails from the addresses in `ALLOWED_SENDERS` that pass DMARC (that is, really came from that address) are posted. Anything else goes to the mailbox's **Rejected** folder. An email that can't be posted, such as one with an attachment that isn't a photo, goes to **Failed** and the run fails, so GitHub emails the repo's owner. Posted emails go to **Posted**.
 

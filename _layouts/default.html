@@ -65,10 +65,10 @@
   .meta a { color: inherit; }
   .body > :first-child { margin-top: 0; }
   /* photos as prints, slightly askew; they straighten up when you look at them */
-  .body img { display: block; max-width: 100%; max-height: 416px; width: auto; height: auto; margin: 24px 0 28px; padding: 8px; background: var(--print); border-radius: 4px;
+  .body :is(img, video) { display: block; max-width: 100%; max-height: 416px; width: auto; height: auto; margin: 24px 0 28px; padding: 8px; background: var(--print); border-radius: 4px;
     box-shadow: 0 1px 2px var(--shadow), 0 8px 24px -8px var(--shadow); transform: rotate(-1deg); transition: transform 300ms var(--ease); }
   .post:nth-of-type(even) .body img { transform: rotate(.8deg); }
-  .post .body img:hover { transform: none; }
+  .post .body img:hover, .body video { transform: none; } /* a video stays straight to be watched */
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
 
   main > h1, .page-title { margin-top: 32px; font-size: 40px; line-height: 48px; }
