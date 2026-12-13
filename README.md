@@ -19,7 +19,7 @@ To fix or delete a post, edit or delete its file in `_posts/` on GitHub. The sit
 
 ## Setting it up
 
-1. **A mailbox for posts.** Create a new Gmail account just for this. Turn on 2-Step Verification, then create an app password at <https://myaccount.google.com/apppasswords>.
+1. **A mailbox for posts.** Create a new Gmail account just for this. Turn on 2-Step Verification, then create an app password at <https://myaccount.google.com/apppasswords>. Then, in Gmail on a computer, make a filter from the address(es) posts come from (**Show search options → From → Create filter**) and tick **Never send it to Spam**: a new account sends a sender's first emails to Spam, where nothing reads them.
 2. **Settings → Secrets and variables → Actions**:
    - Variables: `IMAP_HOST` = `imap.gmail.com`, `IMAP_USER` = the Gmail address, `ALLOWED_SENDERS` = the address(es) posts come from, separated by commas.
    - Secret: `IMAP_PASSWORD` = the app password, without spaces.
