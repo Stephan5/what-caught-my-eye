@@ -36,7 +36,8 @@ MAX_SIDE = 2000  # pixels; plenty for a blog, a fraction of a phone photo's size
 MAX_VIDEO_BYTES = 50_000_000
 # A full address, or a bare domain such as example.co.uk/page; not the domain in an email address.
 URL = re.compile(r"<?(https?://[^\s<>]+|(?<![@\w.-])(?:[A-Za-z0-9-]+\.)+[a-z]{2,}(?![\w@-])(?:/[^\s<>]*)?)>?")
-SIGNATURE = re.compile(r"^(?:-- ?|Sent from my .*)$", re.M)
+# "-- ", or a line of dashes or underscores such as his "----------" above his address
+SIGNATURE = re.compile(r"^(?:[-\u2013\u2014_]{2,}[ \t]*|Sent from my .*)$", re.M)
 
 
 def to_post(msg):
@@ -56,6 +57,9 @@ def to_post(msg):
         if p.get_content_type() == "text/plain" and p.get_content_disposition() != "attachment"
     )
     text = SIGNATURE.split(text, 1)[0]
+    # his name signed on the last line, which reads oddly on his own blog
+    if name := parseaddr(str(msg["From"] or ""))[0].split()[:1]:
+        text = re.sub(rf"(?:^|\n)[ \t]*{re.escape(name[0])}[ \t.!,]*$", "", text.rstrip(), flags=re.I)
     link = None
     if m := URL.search(text):
         shown = m.group(1).rstrip(".,)")
