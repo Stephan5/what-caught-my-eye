@@ -57,6 +57,9 @@ def to_post(msg):
         if p.get_content_type() == "text/plain" and p.get_content_disposition() != "attachment"
     )
     text = SIGNATURE.split(text, 1)[0]
+    # his name signed on the last line, which reads oddly on his own blog
+    if name := parseaddr(str(msg["From"] or ""))[0].split()[:1]:
+        text = re.sub(rf"(?:^|\n)[ \t]*{re.escape(name[0])}[ \t.!,]*$", "", text.rstrip(), flags=re.I)
     link = None
     if m := URL.search(text):
         shown = m.group(1).rstrip(".,)")

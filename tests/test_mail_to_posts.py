@@ -143,9 +143,21 @@ class ToPost(unittest.TestCase):
 
     def test_signature_under_a_line_of_dashes_is_dropped(self):
         for line in ("----------------------------------", "\u2014\u2014\u2014\u2014-", "________"):
-            _, post, _ = to_post(mail(f"The town pump\n\nKen\n\n{line}\nKen Blakeslee\nTel: +44 1234 567890"))
-            self.assertIn("Ken\n{% endraw %}", post)
+            msg = mail(f"The town pump\n\nKen\n\n{line}\nKen Blakeslee\nTel: +44 1234 567890")
+            msg.replace_header("From", "Ken Blakeslee <ken@example.com>")
+            _, post, _ = to_post(msg)
+            self.assertIn("The town pump\n{% endraw %}", post)
             self.assertNotIn("Tel:", post)
+
+    def test_signed_name_on_the_last_line_is_dropped(self):
+        for body in ("The town pump\n\nKen", "The town pump\nken.\n"):
+            msg = mail(body)
+            msg.replace_header("From", "Ken Blakeslee <ken@example.com>")
+            _, post, _ = to_post(msg)
+            self.assertIn("The town pump\n{% endraw %}", post)
+        msg = mail("Met Ken\nToday I saw Ken")
+        msg.replace_header("From", "Ken Blakeslee <ken@example.com>")
+        self.assertIn("Today I saw Ken", to_post(msg)[1])
 
     def test_flowed_lines_are_joined(self):
         msg = mail("A long sentence that the \nmail app split.\nA real break.\n-- \nsig")
