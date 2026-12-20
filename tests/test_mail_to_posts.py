@@ -141,6 +141,12 @@ class ToPost(unittest.TestCase):
         self.assertIn("Line one<br>\nLine two\n\nNew paragraph", post)
         self.assertIn('title: "Line one"', post)
 
+    def test_signature_under_a_line_of_dashes_is_dropped(self):
+        for line in ("----------------------------------", "\u2014\u2014\u2014\u2014-", "________"):
+            _, post, _ = to_post(mail(f"The town pump\n\nKen\n\n{line}\nKen Blakeslee\nTel: +44 1234 567890"))
+            self.assertIn("Ken\n{% endraw %}", post)
+            self.assertNotIn("Tel:", post)
+
     def test_flowed_lines_are_joined(self):
         msg = mail("A long sentence that the \nmail app split.\nA real break.\n-- \nsig")
         msg.get_body().set_param("format", "flowed")

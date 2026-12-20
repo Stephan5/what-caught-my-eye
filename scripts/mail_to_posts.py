@@ -36,7 +36,8 @@ MAX_SIDE = 2000  # pixels; plenty for a blog, a fraction of a phone photo's size
 MAX_VIDEO_BYTES = 50_000_000
 # A full address, or a bare domain such as example.co.uk/page; not the domain in an email address.
 URL = re.compile(r"<?(https?://[^\s<>]+|(?<![@\w.-])(?:[A-Za-z0-9-]+\.)+[a-z]{2,}(?![\w@-])(?:/[^\s<>]*)?)>?")
-SIGNATURE = re.compile(r"^(?:-- ?|Sent from my .*)$", re.M)
+# "-- ", or a line of dashes or underscores such as his "----------" above his address
+SIGNATURE = re.compile(r"^(?:[-\u2013\u2014_]{2,}[ \t]*|Sent from my .*)$", re.M)
 
 
 def to_post(msg):
