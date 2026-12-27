@@ -41,7 +41,7 @@ SIGNATURE = re.compile(r"^(?:[-\u2013\u2014_]{2,}[ \t]*|Sent from my .*)$", re.M
 
 
 def to_post(msg):
-    """Return (post path, post file text, {photo or video path: bytes}) for one email."""
+    """Return (post path, post file text, {photo, video or poster path: bytes}) for one email."""
     try:
         date = parsedate_to_datetime(msg["Date"])
     except (TypeError, ValueError):
@@ -75,14 +75,15 @@ def to_post(msg):
         for tag in re.findall(r"<img\b[^>]*>", p.get_content()) if "lp-rich-link" in tag
         for cid in re.findall(r'src="cid:([^"]+)"', tag)
     }
-    media = {}
+    media, n = {}, 0
     for part in msg.walk():
         # anything that isn't text or a video must be a photo, so an attachment is never dropped without anyone knowing
         if part.get_content_maintype() in ("multipart", "text") or (part["Content-ID"] or "").strip("<>") in previews:
             continue
-        n = len(media) + 1
+        n += 1
         if part.get_content_maintype() == "video":
-            media[f"videos/{stem}-{n}.mp4"] = to_mp4(part.get_content())
+            media[f"videos/{stem}-{n}.mp4"] = mp4 = to_mp4(part.get_content())
+            media[f"videos/{stem}-{n}.jpg"] = to_poster(mp4)
         else:
             media[f"photos/{stem}-{n}.jpg"] = to_jpeg(part.get_content())
 
@@ -101,7 +102,11 @@ def to_post(msg):
     # relative_url adds the site's folder, such as /what-caught-my-eye/ on github.io
     for p in media:
         src = "{{ '/%s' | relative_url }}" % p
-        parts.append(f'<video src="{src}" controls playsinline preload="metadata"></video>' if p.endswith(".mp4") else f'<img src="{src}" alt="">')
+        if p.endswith(".mp4"):
+            poster = src.replace(".mp4", ".jpg")  # without one, an iPhone shows an empty box until it's played
+            parts.append(f'<video src="{src}" poster="{poster}" controls playsinline preload="metadata"></video>')
+        elif p.startswith("photos/"):
+            parts.append(f'<img src="{src}" alt="">')
     if text:
         parts.append(raw(body))
     kind = next(("Video" if p.endswith(".mp4") else "Photo" for p in media), None)
@@ -190,6 +195,24 @@ def to_mp4(data):
         if out.stat().st_size > MAX_VIDEO_BYTES:
             raise ValueError(f"a video is too big to post ({out.stat().st_size // 1_000_000}MB)")
         return out.read_bytes()
+
+
+def to_poster(mp4):
+    """The first frame of a video as a JPEG, to show until it's played."""
+    with tempfile.TemporaryDirectory() as tmp:
+        src, out = Path(tmp, "in.mp4"), Path(tmp, "out.png")
+        src.write_bytes(mp4)
+        info = subprocess.run([get_ffmpeg_exe(), "-hide_banner", "-i", src], capture_output=True, text=True, timeout=60).stderr
+        # a JPEG isn't HDR, so an HDR frame's colours have to be converted or they come out washed out
+        hdr = re.search(r"Video: .*(?:arib-std-b67|smpte2084)", info)
+        convert = ["-vf", "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=clip,"
+                          "zscale=t=bt709:m=bt709:r=tv,format=yuv420p"] if hdr else []
+        run = subprocess.run([
+            get_ffmpeg_exe(), "-v", "error", "-i", src, "-map", "0:v:0", *convert, "-frames:v", "1", "-update", "1", out,
+        ], capture_output=True, text=True, timeout=600)
+        if run.returncode or not out.exists():
+            raise ValueError(f"a video's first frame can't be read ({run.stderr.strip()[-300:]})")
+        return to_jpeg(out.read_bytes())
 
 
 def dmarc_pass(msg):
