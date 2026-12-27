@@ -190,8 +190,10 @@ class ToPost(unittest.TestCase):
         self.assertIn("location", probe(source))
         path, post, media = to_post(mail(photos=[("video/quicktime", source)]))
         stem = path[len("_posts/"):-3]
-        self.assertEqual(list(media), [f"videos/{stem}-1.mp4"])
-        self.assertIn(f"<video src=\"{{{{ '/videos/{stem}-1.mp4' | relative_url }}}}\" controls playsinline preload=\"metadata\"></video>", post)
+        self.assertEqual(list(media), [f"videos/{stem}-1.mp4", f"videos/{stem}-1.jpg"])
+        self.assertIn(f"<video src=\"{{{{ '/videos/{stem}-1.mp4' | relative_url }}}}\" poster=\"{{{{ '/videos/{stem}-1.jpg' | relative_url }}}}\""
+                      " controls playsinline preload=\"metadata\"></video>", post)
+        self.assertNotIn("<img", post)
         self.assertIn('title: "Video"', post)
         info = probe(media[f"videos/{stem}-1.mp4"])
         self.assertIn("Video: h264", info)
@@ -206,9 +208,22 @@ class ToPost(unittest.TestCase):
         self.assertIn("Video: hevc (Main 10) (hvc1", info)  # Safari only plays HEVC tagged hvc1
         self.assertIn("bt2020nc/bt2020/arib-std-b67", info)
 
+    def test_video_poster_is_upright(self):
+        _, _, media = to_post(mail(photos=[("video/quicktime", video())]))
+        poster = Image.open(io.BytesIO(list(media.values())[1]))
+        self.assertEqual(poster.format, "JPEG")
+        self.assertEqual(poster.size, (1080, 1920))
+        self.assertEqual(dict(poster.getexif()), {})
+
+    def test_hdr_video_poster_has_the_right_colours(self):
+        _, _, media = to_post(mail(photos=[("video/quicktime", hdr_video("0xC04020"))]))
+        pixel = Image.open(io.BytesIO(list(media.values())[1])).getpixel((160, 120))
+        for got, want in zip(pixel, (0xC0, 0x40, 0x20)):
+            self.assertAlmostEqual(got, want, delta=12)
+
     def test_photos_and_videos_keep_their_order(self):
         _, _, media = to_post(mail("hi", photos=[("image/jpeg", photo()), ("video/mp4", video("320x240")), ("image/jpeg", photo())]))
-        self.assertEqual([p.split("-")[-1] for p in media], ["1.jpg", "2.mp4", "3.jpg"])
+        self.assertEqual([p.split("-")[-1] for p in media], ["1.jpg", "2.mp4", "2.jpg", "3.jpg"])
 
     def test_attachment_that_isnt_a_video_is_refused(self):
         with self.assertRaisesRegex(ValueError, "isn't a video"):
@@ -236,7 +251,7 @@ class Delete(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         for stem in ("2026-12-12-090000-aaaaaaaa", "2026-12-13-090000-bbbbbbbb"):
-            for f in (f"_posts/{stem}.md", f"photos/{stem}-1.jpg", f"videos/{stem}-2.mp4"):
+            for f in (f"_posts/{stem}.md", f"photos/{stem}-1.jpg", f"videos/{stem}-2.mp4", f"videos/{stem}-2.jpg"):
                 (self.root / f).parent.mkdir(exist_ok=True)
                 (self.root / f).write_text("x")
 
@@ -252,7 +267,7 @@ class Delete(unittest.TestCase):
     def test_deletes_the_latest_post_and_its_media(self):
         self.assertEqual(delete_latest(mail(subject="Delete"), self.root), "_posts/2026-12-13-090000-bbbbbbbb.md")
         self.assertEqual(self.files(), ["_posts/2026-12-12-090000-aaaaaaaa.md", "photos/2026-12-12-090000-aaaaaaaa-1.jpg",
-                                        "videos/2026-12-12-090000-aaaaaaaa-2.mp4"])
+                                        "videos/2026-12-12-090000-aaaaaaaa-2.jpg", "videos/2026-12-12-090000-aaaaaaaa-2.mp4"])
 
     def test_same_email_twice_deletes_only_one_post(self):
         # a run that pushed the deletion but failed before archiving the email sees it again
