@@ -18,7 +18,7 @@
 <meta property="og:image" content="{{ og_image }}">
 <meta name="twitter:card" content="summary_large_image">
 <title>{% if page.title %}{{ page.title }} · {% endif %}{{ site.title }}</title>
-<link rel="icon" href="{{ '/assets/favicon.ico' | relative_url }}" sizes="32x32">
+<link rel="icon" href="{{ '/favicon.ico' | relative_url }}" sizes="32x32">
 <link rel="icon" href="{{ '/assets/favicon.svg' | relative_url }}" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{{ '/assets/apple-touch-icon.png' | relative_url }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -48,7 +48,7 @@
   @keyframes blink { 40%, 55% { transform: scaleY(.1); } }
   .pupil { transition: transform 160ms var(--ease); } /* moved by the script at the end of the page */
   .site-desc { margin: 8px 0 0 44px; font: 16px/24px var(--sans); color: var(--muted); } /* 44 = mark + gap, so it lines up under the name */
-  .site-nav { display: flex; gap: 4px; font: 500 15px/20px var(--sans); margin: 2px -8px 0; }
+  .site-nav { display: flex; flex-wrap: wrap; gap: 4px; font: 500 15px/20px var(--sans); margin: 2px -8px 0; }
   .site-nav a { color: var(--muted); text-decoration: none; padding: 4px 8px; border-radius: 6px; transition: color 160ms var(--ease), background-color 160ms var(--ease); }
   .site-nav a:hover { color: var(--fg); background: var(--rule); }
   .site-nav a[aria-current] { color: var(--fg); text-decoration: underline 2px var(--accent); text-underline-offset: 6px; }
@@ -80,6 +80,13 @@
   .year li a:hover { color: var(--accent); }
   .year time { color: var(--muted); font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
+  .readers { list-style: none; padding: 0; margin: 24px 0; display: flex; flex-wrap: wrap; gap: 12px; }
+  .readers a { display: block; padding: 10px 16px; border: 1px solid var(--rule); border-radius: 12px; color: var(--fg); text-decoration: none; font: 500 16px/24px var(--sans); transition: border-color 160ms var(--ease); }
+  .readers a:hover { border-color: var(--accent); }
+  .readers .primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  .readers .primary:hover { text-decoration: underline; }
+  .address { overflow-wrap: anywhere; }
+
   .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 32px 0 0; }
   .pager a { display: block; padding: 16px; border: 1px solid var(--rule); border-radius: 12px; color: var(--fg); text-decoration: none; font-weight: 500; line-height: 24px; transition: border-color 160ms var(--ease); }
   .pager a:hover { border-color: var(--accent); }
@@ -108,7 +115,7 @@
 <a href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %}>Latest</a>
 <a href="{{ '/archive/' | relative_url }}"{% if page.url == '/archive/' %} aria-current="page"{% endif %}>Archive</a>
 <a href="{{ '/about/' | relative_url }}"{% if page.url == '/about/' %} aria-current="page"{% endif %}>About</a>
-<a href="{{ '/feed.xml' | relative_url }}">RSS</a>
+<a href="{{ '/subscribe/' | relative_url }}"{% if page.url == '/subscribe/' %} aria-current="page"{% endif %}>Subscribe</a>
 </nav>
 </div>
 </header>
