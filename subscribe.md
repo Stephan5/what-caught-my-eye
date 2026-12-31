@@ -6,14 +6,14 @@ permalink: /subscribe/
 {% assign feed = '/feed.xml' | absolute_url %}{% assign encoded = feed | url_encode %}
 # Subscribe
 
-When something catches my eye, it can turn up in your feed reader. Sign in to yours, then choose it here:
+When something catches my eye, it can turn up in your feed reader. Choose yours:
 
 <ul class="readers">
 <li><a href="https://feedly.com/i/subscription/feed/{{ encoded }}">Feedly</a></li>
 <li><a href="https://www.inoreader.com/?add_feed={{ encoded }}">Inoreader</a></li>
 <li><a href="https://www.newsblur.com/?url={{ encoded }}">NewsBlur</a></li>
 <li><a href="https://feedbin.com/?subscribe={{ encoded }}">Feedbin</a></li>
-<li><a href="feed:{{ feed }}">Another app</a></li>
+<li><a href="feed:{{ feed }}">Your device’s default reader</a></li>
 </ul>
 
 If yours isn't here, or the button doesn't work, paste this address into it:
