@@ -1,6 +1,9 @@
+{% capture meta %}<p class="meta"><a href="{{ include.post.url | relative_url }}"><time datetime="{{ include.post.date | date_to_xmlschema }}">{{ include.post.date | date: "%-d %B %Y" }}</time></a></p>{% endcapture %}
+{% assign body = include.content | strip %}{% assign start = body | slice: 0, 3 %}
 <article class="post">
 <div class="body">
-{{ include.content }}
+{% comment %}The title is part of the content, so the date goes in after it, or first if there's no title.{% endcomment %}
+{% if start == '<h2' %}{% assign heading_end = '</h2>' | append: meta %}{{ body | replace_first: '</h2>', heading_end }}{% else %}{{ meta }}
+{{ body }}{% endif %}
 </div>
-<p class="meta"><a href="{{ include.post.url | relative_url }}"><time datetime="{{ include.post.date | date_to_xmlschema }}">{{ include.post.date | date: "%-d %B %Y" }}</time></a></p>
 </article>
