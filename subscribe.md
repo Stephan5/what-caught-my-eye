@@ -6,7 +6,7 @@ permalink: /subscribe/
 {% assign feed = '/feed.xml' | absolute_url %}{% assign encoded = feed | url_encode %}
 # Subscribe
 
-See something new here whenever it catches my eye. Choose your feed reader, and sign in to it first if you haven't already:
+When something catches my eye, it can turn up in your feed reader. Sign in to yours, then choose it here:
 
 <ul class="readers">
 <li><a href="https://feedly.com/i/subscription/feed/{{ encoded }}">Feedly</a></li>
